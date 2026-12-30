@@ -24,7 +24,7 @@
 
 <header><div class="in">
   <a class="home" href="#top"><img src="media/mark.svg" alt="" width="32" height="32">JEM Studios</a>
-  <nav aria-label="Main"><a href="#survive-the-bus">Survive the Bus</a><a href="#people-ball">People Ball</a><a href="#last-pump">Last Pump</a><a href="#studio">Studio</a><a href="#socials">Socials</a></nav>
+  <nav aria-label="Main"><a href="#survive-the-bus">Survive the Bus</a><a href="#people-ball">People Ball</a><a href="#last-pump">Last Pump</a><a href="#ideas">Your idea</a><a href="#studio">Studio</a><a href="#socials">Socials</a></nav>
 </div></header>
 
 <main id="top">
@@ -149,6 +149,31 @@
     </div>
   </div>
 </section>
+
+<section id="ideas"><div class="in">
+  <h2 class="mid">What should we make next?</h2>
+  <p class="mid lead">Got a game idea? Give it a name and watch it turn into a cover. Then send it to us.</p>
+  <div class="two">
+    <div class="cover" id="cover" aria-hidden="true"><img class="bg" src="media/pump-station.jpg" alt="" loading="lazy"><img class="who" src="media/beast-crawl.webp" alt="" loading="lazy"><img class="who" src="media/run-b.webp" alt="" loading="lazy"><p id="covername">Your Game</p></div>
+    <form id="idea">
+      <fieldset><legend>What kind of game?</legend><div class="kinds"><label><input type="radio" name="kind" value="scary" checked><img src="media/pump-station.jpg" alt="" loading="lazy">Scary</label><label><input type="radio" name="kind" value="chase"><img src="media/map-street.jpg" alt="" loading="lazy">Chase</label><label><input type="radio" name="kind" value="funny"><img src="media/map-park.jpg" alt="" loading="lazy">Funny</label><label><input type="radio" name="kind" value="adventure"><img src="media/map-castle.jpg" alt="" loading="lazy">Adventure</label><label><input type="radio" name="kind" value="survival"><img src="media/map-snow.jpg" alt="" loading="lazy">Survival</label></div></fieldset>
+      <label for="ideaname">Name your game</label>
+      <input id="ideaname" name="title" maxlength="28" required autocomplete="off" placeholder="Don't Wake the Teacher">
+      <label for="ideatext">What do you do in it?</label>
+      <textarea id="ideatext" name="text" rows="4" minlength="15" maxlength="500" required placeholder="You sneak around the school at night and..."></textarea>
+      <p class="note">Don't write your real name, school or phone number. Sending an idea means we're allowed to make it.</p>
+      <p id="ideasay" role="alert"></p>
+      <button class="play" type="submit">Send my idea</button>
+    </form>
+    <div class="stub" id="stub" tabindex="-1" hidden>
+      <h3>We got it!</h3>
+      <p>Your idea ticket</p>
+      <b id="stubcode"></b>
+      <p>Take a picture of it. If we make your game, show us this ticket and you go in the credits.</p>
+      <button class="play" id="again" type="button">Send another idea</button>
+    </div>
+  </div>
+</div></section>
 
 <section id="studio"><div class="in">
   <div class="two">

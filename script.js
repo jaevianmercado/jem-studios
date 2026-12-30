@@ -251,4 +251,40 @@ const pick = i => {
   $("next").onclick = () => { at = (at + 1) % cars.length; if (!at) right = 0; show(); $("serve").focus({ preventScroll: true }); };
   show();
 }
+
+// ---------- your idea ----------
+{
+  // The Google Form that keeps the ideas, and the number of each question in it.
+  const FORM = { url: "https://docs.google.com/forms/d/e/1FAIpQLSeS6jpQCX2qPKw3pEyN_fW-H91oChaP6jgqnv5m-nAsG5RICA/formResponse", kind: "entry.1302865744", title: "entry.967971785", text: "entry.494487370", ticket: "entry.713957336" };
+  const kinds = { scary: ["pump-station", "beast-crawl", "run-b"], chase: ["map-street", "dash", "run-b"], funny: ["map-park", "stuck-b", "cheer"], adventure: ["map-castle", "stuck-d", "stuck-c"], survival: ["map-snow", "stuck-c", "stuck-a"] };
+  const form = $("idea"), cover = $("cover"), title = $("covername"), send = form.querySelector("button");
+  const draw = () => {
+    const name = form.title.value.trim() || "Your Game", kind = form.kind.value;
+    title.textContent = name; title.classList.toggle("long", name.length > 14);
+    if (cover.dataset.kind === kind) return;
+    cover.dataset.kind = kind;
+    cover.querySelectorAll("img").forEach((img, i) => img.src = `media/${kinds[kind][i]}.${i ? "webp" : "jpg"}`);
+    cover.classList.remove("new"); void cover.offsetWidth; cover.classList.add("new");
+  };
+  // Links, emails, @names and phone numbers stay out: many players are kids.
+  const personal = s => /https?:|www\.|\w\.(com|net|org|gg|io)\b|@\w|(\d[\s().-]*){7,}/i.test(s);
+  const ticket = () => "JEM-" + [...crypto.getRandomValues(new Uint8Array(6))].map(n => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[n % 32]).join("");
+  form.addEventListener("input", () => { $("ideasay").textContent = ""; draw(); });
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    const name = form.title.value.trim(), text = form.text.value.trim();
+    if (!name || text.length < 15) return void ($("ideasay").textContent = "Tell us a bit more about your game.");
+    if (personal(name + " " + text)) return void ($("ideasay").textContent = "Take out links, @names and phone numbers, then send it again.");
+    const code = ticket();
+    send.disabled = true;
+    try {
+      // shortcut: Google never lets us read its answer, so only a lost connection shows as an error. Use our own server if ideas go missing.
+      await fetch(FORM.url, { method: "POST", mode: "no-cors", body: new URLSearchParams({ [FORM.kind]: form.kind.value, [FORM.title]: name, [FORM.text]: text, [FORM.ticket]: code }) });
+      $("stubcode").textContent = code; form.hidden = true; $("stub").hidden = false; $("stub").focus({ preventScroll: true }); $("stub").scrollIntoView({ block: "center" });
+    } catch { $("ideasay").textContent = "That didn't send. Check your internet and try again."; }
+    send.disabled = false;
+  });
+  $("again").onclick = () => { form.reset(); draw(); $("stub").hidden = true; form.hidden = false; form.title.focus({ preventScroll: true }); };
+  draw();
+}
 }
