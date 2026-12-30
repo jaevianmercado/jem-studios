@@ -252,6 +252,29 @@ const pick = i => {
   show();
 }
 
+// ---------- the vote ----------
+{
+  // The Google Form that counts the votes. It only takes the two names in data-game. New games? New form, and a new KEY so everybody can vote again.
+  const URL = "https://docs.google.com/forms/d/e/1FAIpQLSf4KK1Ed6HWpxomedTyGhY0lFPlapJBnt0bapCE0EtyljFVHA/formResponse", FIELD = "entry.759976231", KEY = "jem-vote-1";
+  const ballot = $("ballot"), picks = [...ballot.querySelectorAll(".pick")], say = $("votesay");
+  const done = game => {
+    const mine = picks.find(p => p.dataset.game === game); if (!mine) return;
+    mine.classList.add("mine"); ballot.classList.add("done"); ballot.style.setProperty("--m", mine === picks[0] ? "62%" : "38%");
+    say.textContent = `You voted for ${game}. Tell your friends to vote too.`;
+  };
+  for (const p of picks) p.querySelector("button").onclick = async () => {
+    const buttons = ballot.querySelectorAll("button");
+    buttons.forEach(b => b.disabled = true);
+    try {
+      await fetch(URL, { method: "POST", mode: "no-cors", body: new URLSearchParams({ [FIELD]: p.dataset.game }) });
+      // shortcut: one vote for each browser, so a cheater can clear it and vote again. Vote inside a Roblox game if that ever matters.
+      try { localStorage.setItem(KEY, p.dataset.game); } catch {}
+      done(p.dataset.game);
+    } catch { say.textContent = "That didn't send. Check your internet and vote again."; buttons.forEach(b => b.disabled = false); }
+  };
+  try { done(localStorage.getItem(KEY)); } catch {}
+}
+
 // ---------- your idea ----------
 {
   // The Google Form that keeps the ideas, and the number of each question in it.

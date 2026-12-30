@@ -24,7 +24,7 @@
 
 <header><div class="in">
   <a class="home" href="#top"><img src="media/mark.svg" alt="" width="32" height="32">JEM Studios</a>
-  <nav aria-label="Main"><a href="#survive-the-bus">Survive the Bus</a><a href="#people-ball">People Ball</a><a href="#last-pump">Last Pump</a><a href="#ideas">Your idea</a><a href="#studio">Studio</a><a href="#socials">Socials</a></nav>
+  <nav aria-label="Main"><a href="#survive-the-bus">Survive the Bus</a><a href="#people-ball">People Ball</a><a href="#last-pump">Last Pump</a><a href="#vote">Vote</a><a href="#ideas">Your idea</a><a href="#studio">Studio</a><a href="#socials">Socials</a></nav>
 </div></header>
 
 <main id="top">
@@ -150,17 +150,39 @@
   </div>
 </section>
 
-<section id="ideas"><div class="in">
-  <h2 class="mid">What should we make next?</h2>
-  <p class="mid lead">Got a game idea? Give it a name and watch it turn into a cover. Then send it to us.</p>
+<section id="vote">
+  <div class="in">
+    <h2 class="mid">Which game should we build next?</h2>
+    <p class="mid lead" id="votesay" aria-live="polite">You get one vote. Pick one.</p>
+  </div>
+  <div class="ballot" id="ballot">
+    <article class="pick" data-game="Don't Wake the Teacher">
+      <img src="media/vote-teacher.jpg" width="1240" height="1120" alt="A boy sneaks away with a big ring of keys. Behind him, a monster teacher climbs over the desk in a dark classroom." loading="lazy">
+      <div class="top"><h3>Don&#39;t Wake the Teacher</h3><p>Steal the keys and sneak out of detention.</p></div>
+      <button class="play" type="button" aria-label="Vote for Don&#39;t Wake the Teacher">Vote for this one</button>
+      <b class="stamp" aria-hidden="true">You voted!</b>
+    </article>
+    <article class="pick" data-game="Cart Crash">
+      <img src="media/vote-cart.jpg" width="1240" height="1120" alt="Three friends scream in a shopping cart that races down a snowy hill. A giant snowball with people stuck to it rolls after them." loading="lazy">
+      <div class="top"><h3>Cart Crash</h3><p>One shopping cart, one huge hill, and a giant snowball right behind you.</p></div>
+      <button class="play" type="button" aria-label="Vote for Cart Crash">Vote for this one</button>
+      <b class="stamp" aria-hidden="true">You voted!</b>
+    </article>
+    <span class="or" aria-hidden="true">or</span>
+  </div>
+</section>
+
+<section id="ideas"><svg class="cuts" viewBox="0 0 1200 800" preserveAspectRatio="none" aria-hidden="true"><path fill="#5c0819" d="M0 0H430L260 290Z"/><path fill="#470311" d="M430 0H1200L820 330Z"/><path fill="#610a1d" d="M1200 0V470L820 330Z"/><path fill="#4b0413" d="M0 0L260 290L0 700Z"/><path fill="#560717" d="M260 290L430 0L820 330L520 600Z"/><path fill="#3f020e" d="M1200 470V800H960L820 330Z"/><path fill="#4f0514" d="M520 600L820 330L960 800H420Z"/><path fill="#5e091b" d="M0 700L260 290L520 600L420 800H0Z"/></svg><div class="in">
+  <h2 class="mid">Got a better idea?</h2>
+  <p class="mid lead">Give your game a name and watch it turn into a cover. Then send it to us.</p>
   <div class="two">
     <div class="cover" id="cover" aria-hidden="true"><img class="bg" src="media/pump-station.jpg" alt="" loading="lazy"><img class="who" src="media/beast-crawl.webp" alt="" loading="lazy"><img class="who" src="media/run-b.webp" alt="" loading="lazy"><p id="covername">Your Game</p></div>
     <form id="idea">
       <fieldset><legend>What kind of game?</legend><div class="kinds"><label><input type="radio" name="kind" value="scary" checked><img src="media/pump-station.jpg" alt="" loading="lazy">Scary</label><label><input type="radio" name="kind" value="chase"><img src="media/map-street.jpg" alt="" loading="lazy">Chase</label><label><input type="radio" name="kind" value="funny"><img src="media/map-park.jpg" alt="" loading="lazy">Funny</label><label><input type="radio" name="kind" value="adventure"><img src="media/map-castle.jpg" alt="" loading="lazy">Adventure</label><label><input type="radio" name="kind" value="survival"><img src="media/map-snow.jpg" alt="" loading="lazy">Survival</label></div></fieldset>
       <label for="ideaname">Name your game</label>
-      <input id="ideaname" name="title" maxlength="28" required autocomplete="off" placeholder="Don't Wake the Teacher">
+      <input id="ideaname" name="title" maxlength="28" required autocomplete="off" placeholder="Grandma Stole My Rocket">
       <label for="ideatext">What do you do in it?</label>
-      <textarea id="ideatext" name="text" rows="4" minlength="15" maxlength="500" required placeholder="You sneak around the school at night and..."></textarea>
+      <textarea id="ideatext" name="text" rows="4" minlength="15" maxlength="500" required placeholder="You chase Grandma across the moon and..."></textarea>
       <p class="note">Don't write your real name, school or phone number. Sending an idea means we're allowed to make it.</p>
       <p id="ideasay" role="alert"></p>
       <button class="play" type="submit">Send my idea</button>
