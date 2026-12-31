@@ -446,4 +446,4 @@ body:not([data-at]) #dock,.canplay #dock,[data-at=hero] #dock,[data-at=block] #d
 .shift{grid-template-columns:1.15fr 1fr}.sheet{margin:0 0 0 -34px}
 }
 @media(min-width:760px) and (max-width:1020px){header nav a{padding:0 7px;font-size:14px}.home{font-size:20px}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}#shout.on{opacity:1}.hero,.walk,.roll{height:100svh}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}#shout.on{opacity:1}.hero,.roll{height:100svh}}

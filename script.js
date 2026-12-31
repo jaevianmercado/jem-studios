@@ -12,7 +12,8 @@ const whileSeen = (el, step) => {
 for (const s of document.querySelectorAll("main>section,footer")) new IntersectionObserver(([e]) => s.classList.toggle("away", !e.isIntersecting)).observe(s);
 
 const smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
-const part = el => still.matches ? 0 : clamp(-el.getBoundingClientRect().top / Math.max(1, el.offsetHeight - innerHeight), 0, 1); // how far you scrolled through a tall section, 0 to 1
+const through = el => clamp(-el.getBoundingClientRect().top / Math.max(1, el.offsetHeight - innerHeight), 0, 1); // how far you scrolled through a tall section, 0 to 1
+const part = el => still.matches ? 0 : through(el);
 const nearBy = (el, go) => { const o = new IntersectionObserver(([e]) => { if (e.isIntersecting) { o.disconnect(); go(); } }, { rootMargin: "150% 0px" }); o.observe(el); };
 const picture = async src => { const i = new Image(); i.src = src; await i.decode(); return i; };
 
@@ -296,11 +297,12 @@ addEventListener("pointermove", e => {
   }`;
   let kit = null, kind = "wide", got = { a: [], b: [] }, pool = new Map(), t = 0, px = .5, py = .5, tx = null, last = 0, screamed = false, shake = 0, zap = 0, wasDark = false;
   walk.addEventListener("touchstart", e => { tx = e.touches[0]; }, { passive: true }); walk.addEventListener("touchmove", e => { tx = e.touches[0]; }, { passive: true });
-  nearBy(walk, async () => {
-    kit = paint(canvas, FRAG, ["a0", "a1", "b0", "b1", "size", "lamp", "frame", "mixer", "all", "time", "beam", "pace"]); if (!kit) return;
+  const wire = () => { pool.clear(); kit = paint(canvas, FRAG, ["a0", "a1", "b0", "b1", "size", "lamp", "frame", "mixer", "all", "time", "beam", "pace"]); };
+  nearBy(walk, () => {
+    wire(); if (!kit) return;
     kind = innerWidth / innerHeight < .9 ? "tall" : "wide";
-    const load = async i => { const pair = await Promise.all(["a", "b"].map(k => picture(`media/walk/${kind}-${k}-${String(i).padStart(2, "0")}.webp`))); got.a[i] = pair[0]; got.b[i] = pair[1]; if (still.matches) draw(0); };
-    const queue = [8]; for (const gap of [9, 3, 1]) for (let i = 0; i < STEPS; i += gap) if (!queue.includes(i)) queue.push(i); if (still.matches) queue.length = 1; // rough first, then every step in between
+    const load = async i => { const pair = await Promise.all(["a", "b"].map(k => picture(`media/walk/${kind}-${k}-${String(i).padStart(2, "0")}.webp`))); got.a[i] = pair[0]; got.b[i] = pair[1]; };
+    const queue = [0, STEPS - 1, 48]; for (const gap of [9, 3, 1]) for (let i = 0; i < STEPS; i += gap) if (!queue.includes(i)) queue.push(i); // the start and the scare first, then roughly, then every step in between
     const run = async () => { while (queue.length) await load(queue.shift()).catch(() => {}); };
     for (let i = 0; i < 5; i++) run();
   });
@@ -311,22 +313,24 @@ addEventListener("pointermove", e => {
   };
   const draw = dt => {
     if (!kit) return; t += dt;
-    const calm = still.matches, k = part(walk), f = calm ? 8 : k * (STEPS - 1), i0 = have(Math.floor(f)), i1 = have(Math.min(STEPS - 1, Math.floor(f) + 1)); if (i0 < 0) return;
+    const calm = still.matches, k = through(walk), f = k * (STEPS - 1), // calm: the walk stays, because your own finger moves it. No flicker, no shake, no warp
+       i0 = have(Math.floor(f)), i1 = have(Math.min(STEPS - 1, Math.floor(f) + 1)); if (i0 < 0) return;
     const [w, h] = kit.fit(1.25), { gl, u } = kit, ratio = kind === "tall" ? 9 / 16 : 16 / 9, rect = walk.firstElementChild.getBoundingClientRect();
-    const T = tx ? { x: (tx.clientX - rect.left) / rect.width, y: (tx.clientY - rect.top) / rect.height } : mouse.seen ? { x: mouse.x, y: (mouse.y * innerHeight - rect.top) / rect.height } : { x: .5 + Math.sin(t * .7) * .3, y: .5 + Math.sin(t * .47) * .1 };
+    const T = tx ? { x: (tx.clientX - rect.left) / rect.width, y: (tx.clientY - rect.top) / rect.height } : mouse.seen ? { x: mouse.x, y: (mouse.y * innerHeight - rect.top) / rect.height } : calm ? { x: .3, y: .5 } : { x: .5 + Math.sin(t * .7) * .3, y: .5 + Math.sin(t * .47) * .1 };
     px += (T.x - px) * Math.min(1, dt * 8 || 1); py += (T.y - py) * Math.min(1, dt * 8 || 1);
     // the lights fail more and more, and at the end they stay off
     if (!calm && t > zap + 1.6 && Math.random() < dt * (.12 + k * .5)) { zap = t; sound.play("flicker", .35); }
     const z = t - zap, bad = +(z < .14 || z > .36 && z < .78), // two slow dips, never a strobe: flashing red light can make people ill
-       all = calm ? 0 : Math.max(bad * (k > .06), +(k > .83));
+       all = Math.max(calm ? 0 : bad * (k > .06), +(k > .83));
     if (all && !wasDark && k > .83) sound.play("blackout", .6); wasDark = !!all;
-    if (k > .955 && !screamed) { screamed = true; shake = 1; sound.play("scare", .8); } if (k < .8) screamed = false; shake = Math.max(0, shake - dt * 1.5);
+    if (k > .955 && !screamed) { screamed = true; shake = calm ? 0 : 1; sound.play("scare", .8); } if (k < .8) screamed = false; shake = Math.max(0, shake - dt * 1.5);
     const zoom = 1.03 + shake * .05, fw = Math.max(w, h * ratio) * zoom, fh = fw / ratio, sx = shake * Math.sin(t * 90) * 14, sy = shake * Math.cos(t * 77) * 14;
     kit.use(0, tex("a", i0), "a0"); kit.use(1, tex("a", i1), "a1"); kit.use(2, tex("b", i0), "b0"); kit.use(3, tex("b", i1), "b1");
-    gl.uniform2f(u.size, w, h); gl.uniform2f(u.lamp, px, py); gl.uniform4f(u.frame, (w - fw) / 2 + sx + (calm ? 0 : (.5 - px) * w * .02), (h - fh) / 2 + sy, fw, fh); gl.uniform1f(u.mixer, i1 > i0 ? clamp((f - i0) / (i1 - i0), 0, 1) : 0); gl.uniform1f(u.all, all); gl.uniform1f(u.time, t % 100); gl.uniform1f(u.beam, 1); gl.uniform1f(u.pace, (kind === "tall" ? .100 : .064) * Math.max(1, i1 - i0)); kit.show();
-    for (const li of words) li.classList.toggle("on", calm ? li === words[0] : k >= +li.dataset.from && k <= +li.dataset.to);
+    gl.uniform2f(u.size, w, h); gl.uniform2f(u.lamp, px, py); gl.uniform4f(u.frame, (w - fw) / 2 + sx + (calm ? 0 : (.5 - px) * w * .02), (h - fh) / 2 + sy, fw, fh); gl.uniform1f(u.mixer, i1 > i0 ? clamp((f - i0) / (i1 - i0), 0, 1) : 0); gl.uniform1f(u.all, all); gl.uniform1f(u.time, t % 100); gl.uniform1f(u.beam, 1); gl.uniform1f(u.pace, calm ? 0 : (kind === "tall" ? .100 : .064) * Math.max(1, i1 - i0)); kit.show();
+    for (const li of words) li.classList.toggle("on", k >= +li.dataset.from && k <= +li.dataset.to);
   };
-  canvas.addEventListener("webglcontextlost", () => { kit = null; });
+  // phones take the graphics away when you open another app: ask for them back
+  canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); kit = null; }); canvas.addEventListener("webglcontextrestored", wire);
   whileSeen(walk, draw);
 }
 
