@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <title>JEM Studios</title>
-<meta name="claude:search" content="Home page of JEM Studios, a small Roblox game studio. A ruby you can spin shows its games: Survive the Bus, People Ball and Last Pump. A bus drives down a winding road of stops, there is a playable dash round, 58 balls to pick, a flashlight scene and a serve or refuse game, plus trailers, play links, YouTube and TikTok. Also called a game studio website or landing page.">
+<meta name="claude:search" content="Home page of JEM Studios, a small Roblox game studio. Three glowing crystal letters and a block you can spin show its games: Survive the Bus, People Ball and Last Pump. A bus drives down a winding road of stops, there is a playable dash round, 58 balls to pick, a flashlight scene and a serve or refuse game, plus trailers, play links, YouTube and TikTok. Also called a game studio website or landing page.">
 <meta name="description" content="JEM Studios makes Roblox games where something is after you: Survive the Bus, People Ball and Last Pump.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#c4122f">
+<meta name="theme-color" content="#08060f">
 <meta property="og:title" content="JEM Studios">
 <meta property="og:description" content="Roblox games where something is after you.">
 <meta property="og:type" content="website">
@@ -22,42 +22,73 @@
   <symbol id="tt" viewBox="0 0 24 24"><path fill="currentColor" d="M12.53.02C13.84 0 15.14.01 16.44 0c.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></symbol>
 </defs></svg>
 
-<header><div class="in">
-  <a class="home" href="#top"><img src="media/mark.svg" alt="" width="32" height="32">JEM Studios</a>
+<header id="bar"><div class="in">
+  <a class="home" href="#top"><span class="gems"><img src="media/logo-dim.webp" width="700" height="318" alt=""><img class="j" src="media/logo-lit.webp" alt=""><img class="e" src="media/logo-lit.webp" alt=""><img class="m" src="media/logo-lit.webp" alt=""></span><span class="sr">JEM </span>Studios</a>
   <nav aria-label="Main"><a href="#survive-the-bus">Survive the Bus</a><a href="#people-ball">People Ball</a><a href="#last-pump">Last Pump</a><a href="#vote">Vote</a><a href="#ideas">Your idea</a><a href="#studio">Studio</a><a href="#socials">Socials</a></nav>
+  <button id="sound" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9z"/><path class="on" d="M15.5 8.2a5 5 0 0 1 0 7.6M18 5.4a9 9 0 0 1 0 13.2"/><path class="off" d="M16 9.5l5 5m0-5l-5 5"/></svg><span>Sound</span></button>
 </div></header>
 
 <main id="top">
-<section class="hero">
-  <svg class="cuts" viewBox="0 0 1200 800" preserveAspectRatio="none" aria-hidden="true"><path fill="#d11a3a" d="M0 0H520L210 330Z"/><path fill="#b50f2a" d="M520 0H1200L760 260Z"/><path fill="#cf1736" d="M1200 0V430L760 260Z"/><path fill="#ba102b" d="M0 0L210 330L0 640Z"/><path fill="#c9143a" d="M210 330L520 0L760 260L470 560Z"/><path fill="#a90d26" d="M1200 430V800H900L760 260Z"/><path fill="#b8102c" d="M470 560L760 260L900 800H380Z"/><path fill="#a50c25" d="M0 640L210 330L470 560L380 800H0Z"/></svg>
-  <div class="in stage">
-    <div class="intro">
-      <h1><img src="media/jem.webp" width="1527" height="612" alt="JEM"><span>Studios</span></h1>
+<section class="hero" id="hero">
+  <div class="cave">
+    <canvas id="cave" aria-hidden="true"></canvas>
+    <h1 class="sr">JEM Studios</h1>
+    <nav class="letters" aria-label="Our games">
+      <a href="#survive-the-bus" data-gem="j"><span><img src="media/logo-bus.png" alt="Survive the Bus"></span></a>
+      <a href="#people-ball" data-gem="e"><span><img src="media/logo-ball.png" alt="People Ball"></span></a>
+      <a href="#last-pump" data-gem="m"><span><img src="media/logo-pump.png" alt="Last Pump"></span></a>
+    </nav>
+    <div class="in intro">
       <p class="big">We make Roblox games where something is after you.</p>
       <div class="plays">
-        <a class="play ballplay" href="https://www.roblox.com/games/71717584539379/People-Ball"><i class="ball" style="--c:1;--r:0"></i><span>Play People Ball</span></a>
-        <a class="play busplay" href="https://www.roblox.com/games/125943032630982/Survive-the-bus"><i class="eyes" aria-hidden="true"><b></b><b></b></i><span>Play Survive the Bus</span></a>
-        <a class="play social" href="#socials"><svg width="28" height="28" aria-hidden="true"><use href="#yt"/></svg><svg width="24" height="24" aria-hidden="true"><use href="#tt"/></svg><span>Visit our socials</span></a>
+        <a class="play ballplay" href="https://www.roblox.com/games/71717584539379/People-Ball"><i class="ball" style="--c:1;--r:0"></i><svg class="tri" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.2v17.6c0 1.2 1.3 1.9 2.3 1.3l14-8.8c1-.6 1-2 0-2.6l-14-8.8C7.3 1.3 6 2 6 3.2z"/></svg><span>Play People Ball<small>Free on Roblox</small></span></a>
+        <a class="play busplay" href="https://www.roblox.com/games/125943032630982/Survive-the-bus"><i class="eyes" aria-hidden="true"><b></b><b></b></i><svg class="tri" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.2v17.6c0 1.2 1.3 1.9 2.3 1.3l14-8.8c1-.6 1-2 0-2.6l-14-8.8C7.3 1.3 6 2 6 3.2z"/></svg><span>Play Survive the Bus<small>Free on Roblox</small></span></a>
       </div>
     </div>
+  </div>
+</section>
+
+<section class="block" id="block">
+  <div class="drops" id="drops" aria-hidden="true"><img src="media/walk/still.jpg" alt=""><img src="media/pump/still.jpg" alt="" loading="lazy"><img src="media/ball-key.jpg" alt="" loading="lazy"></div>
+  <div class="in stage">
     <div class="gemwrap">
-      <div id="gem" role="group" aria-label="A ruby with one of our games on each side. Drag it to turn it."></div>
+      <div id="gem" role="group" aria-label="A crystal block with one of our games on each side. Drag it to turn it."></div>
       <img class="runner one" src="media/run-a.webp" alt="">
       <img class="runner two" src="media/run-b.webp" alt="">
-      <p class="hint">Spin the ruby. Tap a game to go there.</p>
+    </div>
+    <div class="side">
+      <h2>Spin the block</h2>
+      <div class="panels" id="panels">
+        <div><img class="logo" src="media/logo-bus.png" alt="Survive the Bus"><p class="big">One passenger isn't human.</p><a class="play busplay" href="https://www.roblox.com/games/125943032630982/Survive-the-bus"><i class="eyes" aria-hidden="true"><b></b><b></b></i><svg class="tri" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.2v17.6c0 1.2 1.3 1.9 2.3 1.3l14-8.8c1-.6 1-2 0-2.6l-14-8.8C7.3 1.3 6 2 6 3.2z"/></svg><span>Play on Roblox<small>Free</small></span></a></div>
+        <div><img class="logo" src="media/logo-pump.png" alt="Last Pump"><p class="big">Some customers are not people.</p><span class="tag">In the making, not out yet</span></div>
+        <div><img class="logo" src="media/logo-ball.png" alt="People Ball"><p class="big">Don't get stuck to the ball.</p><a class="play ballplay" href="https://www.roblox.com/games/71717584539379/People-Ball"><i class="ball" style="--c:1;--r:0"></i><svg class="tri" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.2v17.6c0 1.2 1.3 1.9 2.3 1.3l14-8.8c1-.6 1-2 0-2.6l-14-8.8C7.3 1.3 6 2 6 3.2z"/></svg><span>Play on Roblox<small>Free</small></span></a></div>
+        <div><p class="big">Trailers, scares and what we're building next.</p><div class="row"><a class="play" href="https://www.youtube.com/@jemstudios-o3c"><svg width="28" height="28" aria-hidden="true"><use href="#yt"/></svg>YouTube</a><a class="play" href="https://www.tiktok.com/@jem.studios6"><svg width="24" height="24" aria-hidden="true"><use href="#tt"/></svg>TikTok</a></div></div>
+      </div>
+      <div class="turns" id="turns" role="group" aria-label="Turn the block to"><button type="button">Survive the Bus</button><button type="button">Last Pump</button><button type="button">People Ball</button><button type="button">Follow us</button></div>
     </div>
   </div>
 </section>
 
 <section id="survive-the-bus">
-  <div class="key torn"><img src="media/bus-key.jpg" alt="A scared Roblox player in the aisle of a dark bus. A tall black shape with white eyes grins right behind them."></div>
+  <div class="walk" id="walk">
+    <div class="pin">
+      <canvas aria-hidden="true"></canvas>
+      <p class="sr">You walk down the aisle of a night bus. In the light everybody looks normal. Your flashlight shows stretched, broken faces, and a tall thing in the aisle that comes closer.</p>
+      <ol class="words" aria-hidden="true">
+        <li data-from="0" data-to=".2"><b>Everybody on this bus looks normal.</b>Move your light over them.<em>Scary part ahead: a jumpscare and flickering lights.</em></li>
+        <li data-from=".27" data-to=".43"><b>Every passenger has a rule.</b>Break it and you don't get off.</li>
+        <li data-from=".5" data-to=".66"><b>One passenger isn't human.</b>It's standing in the aisle.</li>
+        <li data-from=".72" data-to=".84"><b>Don't stop walking.</b></li>
+      </ol>
+    </div>
+  </div>
   <div class="in two lift">
     <div class="stack">
       <h2><img class="logo" src="media/logo-bus.png" alt="Survive the Bus"></h2>
       <p class="big">The last bus of the night. One passenger isn't human.</p>
       <p>Every passenger has a rule. Learn it, follow it, and get off alive. Something knocks on the door between stops, and it's up to you whether to let it in. Play alone or with up to four friends.</p>
       <ul class="ticket"><li><b>5</b>stops</li><li><b>3</b>lives</li><li><b>12</b>endings</li><li><b>4</b>difficulties</li></ul>
-      <a class="play busplay" href="https://www.roblox.com/games/125943032630982/Survive-the-bus"><i class="eyes" aria-hidden="true"><b></b><b></b></i><span>Play on Roblox</span></a>
+      <a class="play busplay" href="https://www.roblox.com/games/125943032630982/Survive-the-bus"><i class="eyes" aria-hidden="true"><b></b><b></b></i><svg class="tri" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.2v17.6c0 1.2 1.3 1.9 2.3 1.3l14-8.8c1-.6 1-2 0-2.6l-14-8.8C7.3 1.3 6 2 6 3.2z"/></svg><span>Play on Roblox<small>Free</small></span></a>
       <p class="note">Horror. Has jumpscares, loud noises and flashing lights. Best with headphones.</p>
     </div>
     <div class="window"><video controls playsinline preload="none" poster="media/bus-street.jpg" src="media/bus-trailer.mp4" aria-label="Survive the Bus trailer, 30 seconds"></video></div>
@@ -74,13 +105,20 @@
 </section>
 
 <section id="people-ball">
-  <div class="key"><img src="media/ball-key.jpg" alt="A giant galaxy ball rolls down a neon street with players stuck all over it, while others run for their lives."></div>
+  <div class="roll" id="roll">
+    <div class="pin">
+      <img class="city" src="media/ball-key.jpg" alt="A giant galaxy ball rolls down a neon street with players stuck all over it, while others run for their lives." loading="lazy">
+      <div class="big1" aria-hidden="true"><div class="spin"><img src="media/ball-big.webp" alt="" loading="lazy"></div><i class="shade"></i></div>
+      <div class="herd" aria-hidden="true"><img src="media/run-a.webp" alt=""><img src="media/run-b.webp" alt=""></div>
+      <p class="run" aria-hidden="true">RUN!</p>
+    </div>
+  </div>
   <div class="in two lift flip">
     <div class="stack">
       <h2><img class="logo" src="media/logo-ball.png" alt="People Ball"></h2>
       <p class="big">Don't get stuck to the ball.</p>
       <p>One player is the Captain, inside a giant ball. Everybody else runs. If it touches you, you stick to it and help steer it at your friends. If anyone is still free after 90 seconds, the runners win.</p>
-      <a class="play ballplay" href="https://www.roblox.com/games/71717584539379/People-Ball"><i class="ball" style="--c:1;--r:0"></i><span>Play on Roblox</span></a>
+      <a class="play ballplay" href="https://www.roblox.com/games/71717584539379/People-Ball"><i class="ball" style="--c:1;--r:0"></i><svg class="tri" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.2v17.6c0 1.2 1.3 1.9 2.3 1.3l14-8.8c1-.6 1-2 0-2.6l-14-8.8C7.3 1.3 6 2 6 3.2z"/></svg><span>Play on Roblox<small>Free</small></span></a>
     </div>
     <div class="neon"><video controls playsinline preload="none" poster="media/ball-poster.jpg" src="media/ball-trailer.mp4" aria-label="People Ball trailer, 30 seconds"></video></div>
   </div>
@@ -126,6 +164,7 @@
     <img src="media/pump-station.jpg" alt="A lonely gas station glows at the edge of dark pine woods. Half the letters on its sign are dead." loading="lazy">
     <img id="beast" src="media/beast-stand.webp" alt="" loading="lazy">
     <div class="dark"></div>
+    <canvas id="torch" aria-hidden="true"></canvas>
     <p>Move your flashlight. Don't lose sight of it.</p>
   </div>
   <div class="in">
@@ -135,8 +174,9 @@
         <span class="tag">In the making, not out yet</span>
         <p class="big">The night shift. Some customers are not people.</p>
         <p>A car pulls in. Look at the driver, the car and the camera. Serve the people, refuse the rest. Turn away a real person and the thing in the woods comes closer. Five nights until the last sunrise.</p>
+        <p>Watch us play night one, then lose night two. It ends with a jumpscare.</p>
       </div>
-      <img class="photo" src="media/pump-sunrise.jpg" width="1600" height="904" alt="Sunrise over the gas station" loading="lazy">
+      <div class="screen"><video controls playsinline preload="none" poster="media/pump-poster.jpg" src="media/pump-play.mp4" aria-label="Last Pump playthrough, 3 and a half minutes"></video></div>
     </div>
     <div class="shift" id="shift">
       <div class="glass"><img id="car" src="media/car-woman.jpg" width="900" height="675" alt=""><img id="peek" src="media/beast-peek.webp" alt=""></div>
@@ -172,7 +212,7 @@
   </div>
 </section>
 
-<section id="ideas"><svg class="cuts" viewBox="0 0 1200 800" preserveAspectRatio="none" aria-hidden="true"><path fill="#5c0819" d="M0 0H430L260 290Z"/><path fill="#470311" d="M430 0H1200L820 330Z"/><path fill="#610a1d" d="M1200 0V470L820 330Z"/><path fill="#4b0413" d="M0 0L260 290L0 700Z"/><path fill="#560717" d="M260 290L430 0L820 330L520 600Z"/><path fill="#3f020e" d="M1200 470V800H960L820 330Z"/><path fill="#4f0514" d="M520 600L820 330L960 800H420Z"/><path fill="#5e091b" d="M0 700L260 290L520 600L420 800H0Z"/></svg><div class="in">
+<section id="ideas"><svg class="cuts" viewBox="0 0 1200 800" preserveAspectRatio="none" aria-hidden="true"><path style="--p:40%" d="M0 0H430L260 290Z"/><path style="--p:20%" d="M430 0H1200L820 330Z"/><path style="--p:46%" d="M1200 0V470L820 330Z"/><path style="--p:24%" d="M0 0L260 290L0 700Z"/><path style="--p:33%" d="M260 290L430 0L820 330L520 600Z"/><path style="--p:13%" d="M1200 470V800H960L820 330Z"/><path style="--p:28%" d="M520 600L820 330L960 800H420Z"/><path style="--p:44%" d="M0 700L260 290L520 600L420 800H0Z"/></svg><div class="in">
   <h2 class="mid">Got a better idea?</h2>
   <p class="mid lead">Give your game a name and watch it turn into a cover. Then send it to us.</p>
   <div class="two">
@@ -200,9 +240,14 @@
 <section id="studio"><div class="in">
   <div class="two">
     <h2>A small team that builds its own monsters</h2>
-    <p>We model our passengers, streets, stations and monsters in Blender, then put them in the game. Both trailers on this page were filmed inside the real games.</p>
+    <p>We model our passengers, streets, stations and monsters in Blender, then put them in the game. All three videos on this page were filmed inside the real games.</p>
   </div>
-  <img class="lineup" src="media/make-people.jpg" width="1500" height="668" alt="Six stretched and twisted bus passengers sitting in a row, in Blender" loading="lazy">
+  <div class="crew" id="crew">
+    <img src="media/crew.jpg" width="1800" height="756" alt="Ten stretched and twisted bus passengers sitting in a row under green, blue and pink light" loading="lazy">
+    <div class="wire"><img src="media/wire.jpg" width="1800" height="756" alt="The same ten passengers as the bare wire models we build" loading="lazy"></div>
+    <i aria-hidden="true"></i>
+    <input type="range" min="0" max="100" value="50" aria-label="Slide between the wire models and the finished passengers">
+  </div>
   <div class="prints">
     <figure><img src="media/make-street.jpg" alt="A city street with a diner, a crosswalk and a street lamp, in Blender" loading="lazy"><figcaption>The street outside the bus</figcaption></figure>
     <figure><img class="whole" src="media/make-icons.jpg" alt="Small 3D icons: a bus, an eye, a heart, a ticket" loading="lazy"><figcaption>Icons for the bus screens</figcaption></figure>
@@ -219,10 +264,20 @@
       <img class="cheer" src="media/cheer.webp" alt="" loading="lazy">
       <a class="tok" href="https://www.tiktok.com/@jem.studios6"><span class="scr"><img src="media/gem-bus.jpg" alt="" loading="lazy"><svg aria-hidden="true"><use href="#tt"/></svg></span><b>TikTok</b><span>@jem.studios6</span></a>
     </div>
-    <div class="row centre"><a class="play" href="https://www.roblox.com/users/12152131621/profile">J3M_STUDIOS on Roblox</a></div>
+    <div class="grab" id="grab">
+      <h2 class="mid">It wants you to play.</h2>
+      <div class="held"><div class="beast" aria-hidden="true"><img src="media/grab.webp" width="1100" height="957" alt="" loading="lazy"><b></b><b></b></div>
+      <div class="board"><a class="play busplay" href="https://www.roblox.com/games/125943032630982/Survive-the-bus"><svg class="tri" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.2v17.6c0 1.2 1.3 1.9 2.3 1.3l14-8.8c1-.6 1-2 0-2.6l-14-8.8C7.3 1.3 6 2 6 3.2z"/></svg><span>Play Survive the Bus<small>Free on Roblox</small></span></a><a class="play ballplay" href="https://www.roblox.com/games/71717584539379/People-Ball"><i class="ball" style="--c:1;--r:0"></i><svg class="tri" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.2v17.6c0 1.2 1.3 1.9 2.3 1.3l14-8.8c1-.6 1-2 0-2.6l-14-8.8C7.3 1.3 6 2 6 3.2z"/></svg><span>Play People Ball<small>Free on Roblox</small></span></a></div></div>
+      <a class="all" href="https://www.roblox.com/users/12152131621/profile">All our games: J3M_STUDIOS on Roblox</a>
+    </div>
     <small>Music in the People Ball trailer: Give A Little by Shane Ivers, <a href="https://www.silvermansound.com">silvermansound.com</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, cut to 30 seconds. JEM Studios makes games on Roblox and is not part of Roblox Corporation.</small>
   </div>
 </footer>
+<div id="dock" role="group" aria-label="Play our games on Roblox">
+  <a data-for="bus" href="https://www.roblox.com/games/125943032630982/Survive-the-bus"><img src="media/gem-bus.jpg" width="900" height="900" alt=""><svg class="tri" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.2v17.6c0 1.2 1.3 1.9 2.3 1.3l14-8.8c1-.6 1-2 0-2.6l-14-8.8C7.3 1.3 6 2 6 3.2z"/></svg><span><small>Survive the Bus</small>Play on Roblox</span></a>
+  <a data-for="ball" href="https://www.roblox.com/games/71717584539379/People-Ball"><i class="ball" style="--c:1;--r:0"></i><svg class="tri" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.2v17.6c0 1.2 1.3 1.9 2.3 1.3l14-8.8c1-.6 1-2 0-2.6l-14-8.8C7.3 1.3 6 2 6 3.2z"/></svg><span><small>People Ball</small>Play on Roblox</span></a>
+</div>
+<div id="lurk" aria-hidden="true"><img src="media/lurk.webp" alt="" loading="lazy"><b></b><b></b></div>
 <script src="script.js"></script>
 </body>
 </html>

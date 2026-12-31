@@ -11,7 +11,168 @@ const whileSeen = (el, step) => {
 
 for (const s of document.querySelectorAll("main>section,footer")) new IntersectionObserver(([e]) => s.classList.toggle("away", !e.isIntersecting)).observe(s);
 
-// ---------- the ruby: a cube with cut edges and corners ----------
+const smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
+const part = el => still.matches ? 0 : clamp(-el.getBoundingClientRect().top / Math.max(1, el.offsetHeight - innerHeight), 0, 1); // how far you scrolled through a tall section, 0 to 1
+const nearBy = (el, go) => { const o = new IntersectionObserver(([e]) => { if (e.isIntersecting) { o.disconnect(); go(); } }, { rootMargin: "150% 0px" }); o.observe(el); };
+const picture = async src => { const i = new Image(); i.src = src; await i.decode(); return i; };
+
+// ---------- sound: off until you press the button. All of it was made for our own games ----------
+const sound = (() => {
+  const btn = $("sound"), clips = {}, loops = {}; let ctx = null, main = null, on = false, film = null;
+  const clip = n => clips[n] ||= fetch(`media/sound/${n}.m4a`).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b));
+  const start = async (n, vol, rate, loop) => {
+    const b = await clip(n), src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = b; src.loop = loop; src.playbackRate.value = rate; g.gain.value = loop ? 0 : vol; src.connect(g).connect(main); src.start(); return g;
+  };
+  const last = {}, level = () => { if (main) main.gain.setTargetAtTime(on && !film ? .8 : 0, ctx.currentTime, .15); };
+  // one video at a time, and the page is quiet while it runs
+  document.addEventListener("play", e => { const old = film; film = e.target; if (old && old !== film) old.pause(); level(); }, true);
+  for (const n of ["pause", "ended"]) document.addEventListener(n, e => { if (e.target === film) { film = null; level(); } }, true);
+  btn.onclick = () => {
+    on = !on; btn.setAttribute("aria-pressed", on);
+    if (!ctx) { ctx = new (window.AudioContext || webkitAudioContext)(); main = ctx.createGain(); main.connect(ctx.destination); }
+    ctx.resume(); setTimeout(() => dispatchEvent(new Event("soundon"))); level(); if (on) play("click", .6);
+  };
+  document.addEventListener("visibilitychange", () => { if (ctx) document.hidden ? ctx.suspend() : ctx.resume(); });
+  const play = (n, vol = .5, rate = 1, gap = .12) => { if (!on || ctx.currentTime - (last[n] ?? -9) < gap) return; last[n] = ctx.currentTime; start(n, vol, rate, false).catch(() => {}); };
+  const loop = (n, vol, rate = 1) => { // call it whenever you like: it glides to the new volume
+    if (!on && !loops[n]) return; if (!loops[n]) { if (!vol) return; loops[n] = start(n, 0, rate, true).catch(() => null); }
+    loops[n].then(g => g && g.gain.setTargetAtTime(vol, ctx.currentTime, .4));
+  };
+  return { play, loop, get on() { return on; } };
+})();
+addEventListener("pointerover", e => { if (e.pointerType === "mouse" && e.target.closest?.(".play,#dock a,.turns button") && !e.relatedTarget?.closest?.(".play,#dock a,.turns button")) sound.play("click", .22, 1.2); });
+
+// ---------- a small WebGL kit ----------
+const VERT = "attribute vec2 a; void main() { gl_Position = vec4(a, 0., 1.); }";
+const paint = (canvas, frag, names) => {
+  const gl = canvas.getContext("webgl", { antialias: false, alpha: false }); if (!gl) return null;
+  const prog = gl.createProgram(), u = {};
+  for (const [type, src] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, "precision highp float;\n" + frag]]) { const q = gl.createShader(type); gl.shaderSource(q, src); gl.compileShader(q); if (!gl.getShaderParameter(q, gl.COMPILE_STATUS)) { console.warn(gl.getShaderInfoLog(q)); return null; } gl.attachShader(prog, q); }
+  gl.linkProgram(prog); gl.useProgram(prog); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const spot = gl.getAttribLocation(prog, "a"); gl.enableVertexAttribArray(spot); gl.vertexAttribPointer(spot, 2, gl.FLOAT, false, 0, 0);
+  for (const n of names) u[n] = gl.getUniformLocation(prog, n);
+  const load = pic => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, pic); return t; };
+  const use = (i, t, n) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(u[n], i); };
+  const fit = (max = 1.5) => { const k = Math.min(devicePixelRatio, max, 1920 / canvas.clientWidth), w = Math.round(canvas.clientWidth * k), h = Math.round(canvas.clientHeight * k); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } gl.viewport(0, 0, w, h); return [w, h]; };
+  return { gl, u, load, use, fit, show: () => gl.drawArrays(gl.TRIANGLES, 0, 3) };
+};
+
+// ---------- the cave: one photo for each light, mixed live, so the cursor is a real lamp ----------
+const mouse = { x: .5, y: .4, seen: false }; // where the pointer is on the screen, 0 to 1
+addEventListener("pointermove", e => { mouse.x = e.clientX / innerWidth; mouse.y = e.clientY / innerHeight; mouse.seen = e.pointerType === "mouse"; }, { passive: true });
+{
+  const hero = $("hero"), box = hero.firstElementChild, canvas = $("cave"), links = [...hero.querySelectorAll(".letters a")], intro = hero.querySelector(".intro");
+  // Where things are in the pictures, 0 to 1 from the top left. The eyes: middle x, y and half their width, height, as tools/crystal.py prints them.
+  const SETS = {
+    wide: { ratio: 16 / 9, eyes: [.518, .1026, .5964, .1173, .0224, .042], letters: [[.137, .345], [.355, .546], [.556, .826]], tall: [.205, .735], floor: .69 },
+    tall: { ratio: 3 / 4, eyes: [.524, .314, .6286, .3223, .0299, .024], letters: [[.02, .3], [.315, .565], [.58, .935]], tall: [.375, .665], floor: .64 },
+  };
+  const LAYERS = ["base", "j", "e", "m", "eyes", "left", "mid", "right", "depth"];
+  const gl = canvas.getContext("webgl", { antialias: false, alpha: false, powerPreference: "high-performance" });
+  const flat = () => hero.classList.add("flat"); // no graphics chip: show one still picture
+  let set = null, set_ = "", u = {}, W = 1, H = 1, frame = [0, 0, 1, 1], t = 0, born = -1, ready = false, hot = null;
+  const dead = {}, on = { j: 0, e: 0, m: 0 }, at = { x: .5, y: .4 }, look = { x: 0, y: 0 };
+  let zap = { who: "", t: 0, next: 5 }, blink = 3;
+  const FRAG = `precision highp float;
+  uniform sampler2D ${LAYERS.map(l => "t_" + l).join()}, t_haze;
+  uniform vec2 size, lamp, look, pupil; uniform vec4 frame, eyes, light; uniform vec3 eye, key, gem; uniform float time, ground, lid;
+  vec3 lin(sampler2D s, vec2 p) { vec3 c = texture2D(s, p).rgb; return c * c; }
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  void main() {
+    vec2 px = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y), p = (px - frame.xy) / frame.zw, q = p;
+    float near = texture2D(t_depth, p).r;
+    p += (near - .55) * look * vec2(.034, .02);
+    float wet = smoothstep(ground, ground + .12, p.y);
+    p.x += wet * .0028 * (sin(p.y * 210. - time * 1.7) + sin(p.y * 97. + p.x * 40. + time * 1.1));
+    vec3 c = lin(t_base, p) * light.x + lin(t_j, p) * gem.x + lin(t_e, p) * gem.y + lin(t_m, p) * gem.z + lin(t_eyes, p) * light.y
+      + (lin(t_left, p) * key.x + lin(t_mid, p) * key.y + lin(t_right, p) * key.z) * light.z;
+    vec2 h = clamp(p, vec2(.02), vec2(.98)); // the glow round each letter: three tiny blurred pictures on top of each other
+    c += (lin(t_haze, vec2(h.x, h.y / 3.)) * gem.x + lin(t_haze, vec2(h.x, (h.y + 1.) / 3.)) * gem.y + lin(t_haze, vec2(h.x, (h.y + 2.) / 3.)) * gem.z) * .85;
+    for (int i = 0; i < 2; i++) { // pupils and eyelids
+      vec2 d = (p - (i == 0 ? eyes.xy : eyes.zw)) / eye.xy;
+      float in_ = 1. - smoothstep(.96, 1.04, length(d));
+      float dot_ = 1. - smoothstep(eye.z, eye.z + .06, length((d - pupil) * vec2(1., .88)));
+      float shut = smoothstep(-.04, .04, lid * 2.3 - 1.12 - d.y * .9);
+      c = mix(c, vec3(.004), in_ * max(dot_, shut));
+    }
+    for (int i = 0; i < 3; i++) { // dust in the lamp
+      float k = float(i), s = 9. + k * 7.; vec2 g = px / size.y * s + vec2(time * (.06 + .05 * k), sin(time * .2 + k) * .4 - time * .05), id = floor(g);
+      vec2 o = vec2(hash(id + k), hash(id + 9. + k)) * .7 + .15; float tw = hash(id + 4.);
+      c += (gem * mat3(.1, 1., .4, 1., .1, .5, .15, .5, 1.) * .12 + .3 * light.z) * step(.72, tw) * smoothstep(.05, 0., length(fract(g) - o)) * (.5 + .5 * sin(time * (1. + tw) + tw * 40.)) * smoothstep(.75, .1, length((px - lamp * size) / size.y));
+    }
+    vec2 e = smoothstep(vec2(0.), vec2(.10, .14), q) * smoothstep(vec2(0.), vec2(.10, .22), 1. - q);
+    c *= mix(1., e.x, step(frame.z, size.x * 1.1)) * mix(1., e.y, step(frame.w, size.y * .98));
+    c *= mix(1., smoothstep(0., .2, q.y), smoothstep(0., .02, frame.y / size.y)); // nothing above the picture
+    c *= 1. - .5 * smoothstep(.72, 1., px.y / size.y);
+    c = 1. - exp(-c * 1.7);
+    c = max(vec3(0.), mix(vec3(dot(c, vec3(.3, .5, .2))), c, 1.4));
+    gl_FragColor = vec4(sqrt(c) + (hash(px + fract(time)) - .5) * .018 + vec3(.012, .008, .024), 1.);
+  }`;
+  const build = () => {
+    const prog = gl.createProgram();
+    for (const [type, src] of [[gl.VERTEX_SHADER, "attribute vec2 a; void main() { gl_Position = vec4(a, 0., 1.); }"], [gl.FRAGMENT_SHADER, FRAG]]) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s)); gl.attachShader(prog, s); }
+    gl.linkProgram(prog); gl.useProgram(prog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); const spot = gl.getAttribLocation(prog, "a"); gl.enableVertexAttribArray(spot); gl.vertexAttribPointer(spot, 2, gl.FLOAT, false, 0, 0);
+    for (const n of ["size", "lamp", "look", "pupil", "frame", "eyes", "light", "eye", "key", "gem", "time", "ground", "lid"]) u[n] = gl.getUniformLocation(prog, n);
+    [...LAYERS, "haze"].forEach((l, i) => { gl.uniform1i(gl.getUniformLocation(prog, "t_" + l), i); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v); });
+  };
+  const load = async name => {
+    set_ = name; set = SETS[name];
+    const pics = await Promise.all(LAYERS.map(async l => { const i = new Image(); i.src = `media/cave/${name}-${l}.jpg`; await i.decode(); return i; }));
+    if (set_ !== name) return; // the screen was turned while this was loading
+    pics.forEach((p, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, p); });
+    const small = document.createElement("canvas"), c = small.getContext("2d"), half = document.createElement("canvas"), d = half.getContext("2d");
+    small.width = 40; small.height = 72; half.width = 160; half.height = 96; c.imageSmoothingQuality = d.imageSmoothingQuality = "high";
+    [1, 2, 3].forEach((n, i) => { d.drawImage(pics[n], 0, 0, 160, 96); c.drawImage(half, 0, i * 24, 40, 24); });
+    gl.activeTexture(gl.TEXTURE0 + LAYERS.length); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, small);
+    ready = true; if (born < 0) born = t; if (still.matches) draw(0);
+  };
+  const size = () => {
+    const w = box.clientWidth, h = box.clientHeight, name = w / h < 1 ? "tall" : "wide", k = Math.min(devicePixelRatio, 1.5, 2000 / w);
+    canvas.width = W = Math.round(w * k); canvas.height = H = Math.round(h * k);
+    if (gl && name !== set_) { ready = false; load(name).catch(flat); } else set = SETS[name];
+    const fw = name === "tall" ? w * 1.04 : Math.max(w, h * set.ratio), fh = fw / set.ratio, fx = name === "tall" ? w / 2 - fw * .4775 : (w - fw) / 2, fy = name === "tall" ? Math.min(0, (h - fh) / 2) : (h - fh) * .3 + h * .03;
+    frame = [fx * k, fy * k, fw * k, fh * k];
+    links.forEach((a, i) => { const [l, r] = set.letters[i]; Object.assign(a.style, { left: fx + l * fw + "px", width: (r - l) * fw + "px", top: fy + set.tall[0] * fh + "px", height: (set.tall[1] - set.tall[0]) * fh + "px" }); });
+    if (ready && still.matches) draw(0);
+  };
+  const flick = s => s < 0 ? 0 : s > .7 ? 1 : (Math.sin(s * 61) * Math.sin(s * 23 + 1) > -.12 ? .25 + s : .04); // a tube that starts badly
+  const draw = dt => {
+    t += dt;
+    const calm = still.matches, age = calm ? 99 : t - born, gone = calm ? 0 : clamp(scrollY / Math.max(1, hero.offsetHeight - innerHeight), 0, 1);
+    const want = mouse.seen ? mouse : { x: .5 + Math.sin(t * .5) * .42, y: .4 + Math.sin(t * .37) * .2 }, ease = Math.min(1, dt * 5);
+    at.x += (want.x - at.x) * ease; at.y += (want.y - at.y) * ease;
+    if (t > zap.next) { sound.play("flicker", .16, 1.3); } if (t > zap.next) zap = { who: "jem"[Math.random() * 3 | 0], t, next: t + 5 + Math.random() * 6 };
+    ["j", "e", "m"].forEach((g, i) => {
+      let v = flick(age - .25 - i * .42) * (1 + Math.sin(t * 1.3 + i * 2) * .07);
+      if (!calm && zap.who === g && t - zap.t < .45) v *= flick((t - zap.t) * 1.4);
+      if (hot) v *= hot === g ? 1.9 : .16;
+      const cut = .14 + i * .17; if (gone > cut) v *= gone < cut + .07 ? .5 * flick((gone - cut) * 8) : 0; // scrolling kills the lights one by one
+      if (gone > cut !== !!dead[g]) { dead[g] = gone > cut; if (dead[g]) sound.play("blackout", .4, 1 + i * .12); }
+      on[g] += (v - on[g]) * (calm ? 1 : Math.min(1, dt * 22));
+    });
+    if (t > blink + .22) blink = t + 2 + Math.random() * 5;
+    const shut = age < 1.7 || gone > .93 ? 1 : Math.max(0, 1 - Math.abs(t - blink - .11) / .1), wide = smooth(1.7, 2, age);
+    const mx = (at.x * W - frame[0]) / frame[2], ey = set.eyes, dx = (mx - (ey[0] + ey[2]) / 2) * set.ratio * 1.6, dy = ((at.y * H - frame[1]) / frame[3] - ey[1]) * 1.6, d = Math.max(1, Math.hypot(dx, dy) / .5);
+    gl.viewport(0, 0, W, H);
+    gl.uniform2f(u.size, W, H); gl.uniform2f(u.lamp, at.x, at.y); gl.uniform2f(u.look, calm ? 0 : at.x - .5, calm ? 0 : at.y - .5); gl.uniform2f(u.pupil, dx / d, dy / d);
+    const z = 1 + gone * .45, cx = (ey[0] + ey[2]) / 2, cy = ey[1]; // and the camera creeps up to the thing that is left
+    gl.uniform4f(u.frame, frame[0] - (z - 1) * cx * frame[2] + gone * (.5 * W - frame[0] - cx * frame[2]), frame[1] - (z - 1) * cy * frame[3] + gone * (.42 * H - frame[1] - cy * frame[3]), frame[2] * z, frame[3] * z);
+    gl.uniform4f(u.eyes, ...ey.slice(0, 4)); gl.uniform3f(u.eye, ey[4], ey[5], .30 - gone * .13);
+    gl.uniform4f(u.light, (.75 - gone * .7) * Math.min(1, age), .12 + wide * .5 + gone * .5, (.42 - gone * .42) * Math.min(1, age), 0);
+    const l = clamp(1 - mx * 2, 0, 1), r = clamp(mx * 2 - 1, 0, 1); gl.uniform3f(u.key, l, 1 - l - r, r);
+    gl.uniform3f(u.gem, on.j * on.j, on.e * on.e, on.m * on.m); gl.uniform1f(u.time, calm ? 0 : t % 1000); gl.uniform1f(u.ground, set.floor); gl.uniform1f(u.lid, shut);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (!calm) { intro.style.opacity = clamp(1 - gone * 3, 0, 1); hero.classList.toggle("gone", gone > .25); }
+  };
+  for (const a of links) { a.onpointerenter = a.onfocus = () => { hot = a.dataset.gem; sound.play("flicker", .3); if (still.matches && ready) draw(0); }; a.onpointerleave = a.onblur = () => { hot = null; if (still.matches && ready) draw(0); }; }
+  try { if (!gl || gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS) <= LAYERS.length) throw 0; build(); } catch (e) { if (e) console.warn(e); flat(); }
+  canvas.addEventListener("webglcontextlost", flat);
+  new ResizeObserver(size).observe(box);
+  whileSeen(hero, dt => { if (ready && !still.matches && !hero.matches(".flat")) draw(dt); });
+}
+
+// ---------- the block: a cube with cut edges and corners. It rests on a game, then turns to the next ----------
 {
   const root = $("gem"), H = 1, A = .82;
   const add = (a, b, k = 1) => a.map((v, i) => v + b[i] * k), mul = (a, k) => a.map(v => v * k);
@@ -29,10 +190,10 @@ for (const s of document.querySelectorAll("main>section,footer")) new Intersecti
   const down = [0, 1, 0];
   face([0, 0, 1], down, "#survive-the-bus", "Survive the Bus", pic("gem-bus.jpg", "logo-bus.png"));
   face([1, 0, 0], down, "#last-pump", "Last Pump", pic("gem-pump.jpg", "logo-pump.png"));
-  face([0, 0, -1], down, "#people-ball", "", pic("ball-run.jpg", "logo-ball.png"), true);
+  face([0, 0, -1], down, "#people-ball", "People Ball", pic("ball-run.jpg", "logo-ball.png"));
   face([-1, 0, 0], down, "#socials", "Our socials", `<span class="soc"><svg><use href="#yt"/></svg><svg><use href="#tt"/></svg>Follow us</span>`);
-  face([0, -1, 0], [0, 0, 1], "#people-ball", "People Ball", `<span class="tip">${pic("ball-key.jpg", "logo-ball.png")}</span>`);
-  face([0, 1, 0], [0, 0, -1], "#studio", "", `<span class="soc">JEM</span>`, true);
+  face([0, -1, 0], [0, 0, 1], "#studio", "", `<img class="art" src="media/top.jpg" alt="">`, true);
+  face([0, 1, 0], [0, 0, -1], "#studio", "", `<img class="art" src="media/top.jpg" alt="">`, true);
   const ax = [[1,0,0],[0,1,0],[0,0,1]], cut = Math.SQRT2 * (H - A);
   for (let k = 0; k < 3; k++) for (const s of [-1, 1]) for (const t of [-1, 1]) {
     const a = mul(ax[(k+1)%3], s), b = mul(ax[(k+2)%3], t), n = unit(add(a, b));
@@ -52,27 +213,39 @@ for (const s of document.querySelectorAll("main>section,footer")) new Intersecti
         transform: `matrix3d(${[...u, 0, ...v, 0, ...n, 0, ...mul(c, R), 1].map(q => +q.toFixed(5)).join()})` });
     }
   };
-  const light = unit([-.5, -.75, .6]), stops = [[74, 3, 20], [150, 10, 38], [226, 36, 70], [255, 130, 152], [255, 240, 243]];
-  let yaw = -45, tilt = -27, vy = 0, held = null, moved = 0, t = 0;
+  // the stone changes colour with the game in front: green, blue, pink, violet. Dark to bright.
+  const HUES = [[[2, 26, 14], [4, 92, 48], [16, 200, 104], [132, 255, 190]], [[4, 14, 44], [10, 50, 150], [40, 128, 255], [160, 214, 255]], [[44, 2, 28], [150, 8, 88], [255, 46, 150], [255, 172, 216]], [[20, 8, 50], [70, 30, 160], [146, 92, 255], [214, 194, 255]]];
+  const light = unit([-.5, -.75, .6]), REST = -26, TILT = -20, stage = $("block"), panels = [...$("panels").children], turns = [...$("turns").children];
+  let yaw = REST, tilt = TILT, vy = 0, goal = 0, wait = 4, held = null, moved = 0, t = 0, shown = -1;
+  const drops = [...$("drops").children], order = [0, 1, 2];
+  const show = i => { if (i === shown) return; if (shown >= 0) sound.play("whoosh", .3); shown = i; drops.forEach((d, k) => d.classList.toggle("on", order[k] === i)); panels.forEach((p, k) => p.classList.toggle("on", k === i)); turns.forEach((b, k) => b.setAttribute("aria-pressed", k === i)); };
   const draw = () => {
     const bob = still.matches ? 0 : Math.sin(t * 1.4) * 9;
     root.style.transform = `translateY(${bob}px) rotateX(${tilt}deg) rotateY(${yaw}deg)`;
+    const spot = (((REST - yaw) / 90) % 4 + 4) % 4, i0 = spot | 0, k0 = spot - i0, A0 = HUES[i0 % 4], B0 = HUES[(i0 + 1) % 4];
+    const stops = [...A0.map((c, i) => c.map((v, j) => v + (B0[i][j] - v) * k0)), [255, 255, 255]];
+    stage.style.setProperty("--glow", `rgb(${stops[2].map(v => v | 0).join()})`); show(Math.round(spot) % 4);
     const cy = Math.cos(yaw * Math.PI / 180), sy = Math.sin(yaw * Math.PI / 180), cx = Math.cos(tilt * Math.PI / 180), sx = Math.sin(tilt * Math.PI / 180);
     for (const { el, n } of sides) {
       const x = n[0] * cy + n[2] * sy, z = -n[0] * sy + n[2] * cy, y2 = n[1] * cx - z * sx, z2 = n[1] * sx + z * cx;
       if (z2 < -.05) continue;
       const s = clamp((x * light[0] + y2 * light[1] + z2 * light[2]) * .62 + .4, 0, 1);
       if (el.tagName === "A") { el.style.setProperty("--d", ((1 - s) * .5).toFixed(3)); continue; }
-      const f = s * 3.999, i = f | 0, q = f - i;
-      el.style.background = `rgb(${stops[i].map((c, j) => c + (stops[i + 1][j] - c) * q | 0).join()})`;
+      const tone = v => { const f = clamp(v, 0, 1) * 3.999, i = f | 0, q = f - i; return `rgb(${stops[i].map((c, j) => c + (stops[i + 1][j] - c) * q | 0).join()})`; };
+      el.style.background = `linear-gradient(115deg,${tone(s - .16)},${tone(s + .1)} 38%,${tone(s + .3)} 47%,${tone(s - .04)} 52%,${tone(s - .22)})`;
     }
   };
+  const turn = i => { const now = Math.round((REST - yaw) / 90); goal = now + ((i - now) % 4 + 6) % 4 - 2; wait = 9; if (still.matches) { yaw = REST - goal * 90; draw(); } };
+  turns.forEach((b, i) => b.onclick = () => turn(i));
   size(); draw();
   new ResizeObserver(() => { size(); draw(); }).observe(root.parentElement);
   whileSeen(root.parentElement, dt => {
-    if (still.matches && !held && Math.abs(vy) < 1) return;
+    if (still.matches && !held) return;
     t += dt;
-    if (!held) { const calm = still.matches || root.matches(":hover,:focus-within") ? 0 : 20; vy += (calm - vy) * Math.min(1, dt * 1.6); yaw += vy * dt; tilt += (-27 - tilt) * Math.min(1, dt * 1.5); }
+    if (!held) {
+      if (!stage.querySelector("#gem:hover,.side:hover,:focus-visible") && (wait -= dt) < 0) { goal++; wait = 4.6; }
+      vy += ((REST - goal * 90 - yaw) * 26 - vy * 7) * dt; yaw += vy * dt; tilt += (TILT - tilt) * Math.min(1, dt * 2);
+    }
     draw();
   });
   root.addEventListener("pointerdown", e => { held = { x: e.clientX, y: e.clientY, at: e.timeStamp }; moved = 0; vy = 0; });
@@ -82,24 +255,134 @@ for (const s of document.querySelectorAll("main>section,footer")) new Intersecti
     yaw += dx * .5; tilt = clamp(tilt - dy * .4, -70, 60); vy = dx * .5 / Math.max((e.timeStamp - held.at) / 1000, .008);
     vy = clamp(vy, -520, 520); held = { x: e.clientX, y: e.clientY, at: e.timeStamp }; draw();
   });
-  for (const k of ["pointerup", "pointercancel"]) addEventListener(k, () => { held = null; });
+  for (const k of ["pointerup", "pointercancel"]) addEventListener(k, () => {
+    if (!held) return; held = null; wait = 9; goal = Math.round((REST - yaw - vy * .28) / 90); // a throw carries on to the side it was heading for
+    if (still.matches) { vy = 0; yaw = REST - goal * 90; draw(); }
+  });
   root.addEventListener("dragstart", e => e.preventDefault());
   root.addEventListener("click", e => { if (moved > 8) e.preventDefault(); }, true);
   root.addEventListener("focusin", e => { // turn the ruby so the chosen side can be seen
     if (!e.target.matches(":focus-visible")) return;
-    const s = sides.find(q => q.el === e.target); vy = 0;
-    if (s && !s.n[1]) yaw = -Math.atan2(s.n[0], s.n[2]) * 180 / Math.PI - 20;
-    draw();
+    const i = [...root.querySelectorAll("a[aria-label]")].indexOf(e.target); if (i >= 0) turn(i);
   });
 }
 
 // ---------- the eyes on the bus buttons follow you ----------
 addEventListener("pointermove", e => {
-  for (const b of document.querySelectorAll(".eyes b")) {
-    const r = b.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2, d = Math.hypot(x, y) || 1, k = Math.min(7, d / 12);
+  for (const b of document.querySelectorAll(".eyes b,#lurk b,.beast b")) {
+    const r = b.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2, d = Math.hypot(x, y) || 1, k = Math.min(b.offsetWidth * (b.closest(".beast") ? .55 : .3) + 1, d / 12);
     b.style.setProperty("--ex", x / d * k + "px"); b.style.setProperty("--ey", y / d * k + "px");
   }
 }, { passive: true });
+
+// ---------- the walk down the bus: every step was photographed twice. Your light shows the second one ----------
+{
+  const walk = $("walk"), canvas = walk.querySelector("canvas"), words = [...walk.querySelectorAll(".words li")], STEPS = 54;
+  const FRAG = `uniform sampler2D a0, a1, b0, b1; uniform vec2 size, lamp; uniform vec4 frame; uniform float mixer, all, time, beam, pace;
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  // between two photos the picture itself walks: in a corridor, things twice as far from the middle are twice as close, so they move four times as fast
+  vec2 walk(vec2 p, float go) { vec2 v = (p - vec2(.5, .43)) * vec2(frame.z / frame.w, 1.) * 2.; return p - v * length(v) * go * pace * .5 * vec2(frame.w / frame.z, 1.); }
+  void main() {
+    vec2 s = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y), p = (s - frame.xy) / frame.zw, d = (s - lamp * size) / min(size.y, size.x * 1.2);
+    float r = length(d), w = sin(atan(d.y, d.x) * 3. + time) * .006, in_ = 1. - smoothstep(.255, .295, r + w);
+    vec2 q = p + d * .10 * in_ * (1. - smoothstep(0., .3, r)) * -1.;
+    float m = smoothstep(.3, .7, mixer);
+    vec3 a = mix(texture2D(a0, walk(p, mixer)).rgb, texture2D(a1, walk(p, mixer - 1.)).rgb, m), b = mix(texture2D(b0, walk(q, mixer)).rgb, texture2D(b1, walk(q, mixer - 1.)).rgb, m);
+    b = b * (1. + .55 * in_ * beam * (1. - smoothstep(.0, .3, r))) ;
+    vec3 c = mix(a * 1.12, b * 1.15, max(in_ * beam, all));
+    c += vec3(1., .35, .2) * smoothstep(.03, 0., abs(r + w - .278)) * .16 * beam * (1. - all);
+    c *= 1. - .55 * smoothstep(.45, 1.05, length((s / size - .5) * vec2(1.15, 1.)));
+    gl_FragColor = vec4(c + (hash(s + fract(time)) - .5) * .05, 1.);
+  }`;
+  let kit = null, kind = "wide", got = { a: [], b: [] }, pool = new Map(), t = 0, px = .5, py = .5, tx = null, last = 0, screamed = false, shake = 0, zap = 0, wasDark = false;
+  walk.addEventListener("touchstart", e => { tx = e.touches[0]; }, { passive: true }); walk.addEventListener("touchmove", e => { tx = e.touches[0]; }, { passive: true });
+  nearBy(walk, async () => {
+    kit = paint(canvas, FRAG, ["a0", "a1", "b0", "b1", "size", "lamp", "frame", "mixer", "all", "time", "beam", "pace"]); if (!kit) return;
+    kind = innerWidth / innerHeight < .9 ? "tall" : "wide";
+    const load = async i => { const pair = await Promise.all(["a", "b"].map(k => picture(`media/walk/${kind}-${k}-${String(i).padStart(2, "0")}.webp`))); got.a[i] = pair[0]; got.b[i] = pair[1]; if (still.matches) draw(0); };
+    const queue = [8]; for (const gap of [9, 3, 1]) for (let i = 0; i < STEPS; i += gap) if (!queue.includes(i)) queue.push(i); if (still.matches) queue.length = 1; // rough first, then every step in between
+    const run = async () => { while (queue.length) await load(queue.shift()).catch(() => {}); };
+    for (let i = 0; i < 5; i++) run();
+  });
+  const have = i => { for (let k = 0; k < STEPS; k++) { if (got.a[i - k]) return i - k; if (got.a[i + k]) return i + k; } return -1; };
+  const tex = (k, i) => { // the last few steps stay on the graphics chip
+    const id = k + i; let v = pool.get(id); if (v) { pool.delete(id); pool.set(id, v); return v; }
+    v = kit.load(got[k][i]); pool.set(id, v); if (pool.size > 14) { const [old, dead] = pool.entries().next().value; kit.gl.deleteTexture(dead); pool.delete(old); } return v;
+  };
+  const draw = dt => {
+    if (!kit) return; t += dt;
+    const calm = still.matches, k = part(walk), f = calm ? 8 : k * (STEPS - 1), i0 = have(Math.floor(f)), i1 = have(Math.min(STEPS - 1, Math.floor(f) + 1)); if (i0 < 0) return;
+    const [w, h] = kit.fit(1.25), { gl, u } = kit, ratio = kind === "tall" ? 9 / 16 : 16 / 9, rect = walk.firstElementChild.getBoundingClientRect();
+    const T = tx ? { x: (tx.clientX - rect.left) / rect.width, y: (tx.clientY - rect.top) / rect.height } : mouse.seen ? { x: mouse.x, y: (mouse.y * innerHeight - rect.top) / rect.height } : { x: .5 + Math.sin(t * .7) * .3, y: .5 + Math.sin(t * .47) * .1 };
+    px += (T.x - px) * Math.min(1, dt * 8 || 1); py += (T.y - py) * Math.min(1, dt * 8 || 1);
+    // the lights fail more and more, and at the end they stay off
+    if (!calm && t > zap + 1.6 && Math.random() < dt * (.12 + k * .5)) { zap = t; sound.play("flicker", .35); }
+    const z = t - zap, bad = +(z < .14 || z > .36 && z < .78), // two slow dips, never a strobe: flashing red light can make people ill
+       all = calm ? 0 : Math.max(bad * (k > .06), +(k > .83));
+    if (all && !wasDark && k > .83) sound.play("blackout", .6); wasDark = !!all;
+    if (k > .955 && !screamed) { screamed = true; shake = 1; sound.play("scare", .8); } if (k < .8) screamed = false; shake = Math.max(0, shake - dt * 1.5);
+    const zoom = 1.03 + shake * .05, fw = Math.max(w, h * ratio) * zoom, fh = fw / ratio, sx = shake * Math.sin(t * 90) * 14, sy = shake * Math.cos(t * 77) * 14;
+    kit.use(0, tex("a", i0), "a0"); kit.use(1, tex("a", i1), "a1"); kit.use(2, tex("b", i0), "b0"); kit.use(3, tex("b", i1), "b1");
+    gl.uniform2f(u.size, w, h); gl.uniform2f(u.lamp, px, py); gl.uniform4f(u.frame, (w - fw) / 2 + sx + (calm ? 0 : (.5 - px) * w * .02), (h - fh) / 2 + sy, fw, fh); gl.uniform1f(u.mixer, i1 > i0 ? clamp((f - i0) / (i1 - i0), 0, 1) : 0); gl.uniform1f(u.all, all); gl.uniform1f(u.time, t % 100); gl.uniform1f(u.beam, 1); gl.uniform1f(u.pace, (kind === "tall" ? .100 : .064) * Math.max(1, i1 - i0)); kit.show();
+    for (const li of words) li.classList.toggle("on", calm ? li === words[0] : k >= +li.dataset.from && k <= +li.dataset.to);
+  };
+  canvas.addEventListener("webglcontextlost", () => { kit = null; });
+  whileSeen(walk, draw);
+}
+
+// ---------- the giant ball rolls over the page and leaves the pink city behind ----------
+{
+  const roll = $("roll"), city = roll.querySelector(".city"), ball = roll.querySelector(".big1"), spin = ball.firstElementChild, herd = [...roll.querySelectorAll(".herd img")], shout = roll.querySelector(".run");
+  const crew = ["stuck-a", "stuck-b", "stuck-c", "stuck-d"]; let at = 0, t = 0, rolled = false;
+  spin.insertAdjacentHTML("beforeend", Array.from({ length: 8 }, (_, i) => `<img class="rider" src="media/${crew[i % 4]}.webp" alt="" loading="lazy" style="transform:translate(-50%,-50%) rotate(${i * 45 + (i % 2) * 9}deg) translateY(${i % 2 ? -88 : -100}%)">`).join(""));
+  whileSeen(roll, dt => {
+    if (still.matches) { roll.classList.add("calm"); return; }
+    t += dt; const k = part(roll); at += (k - at) * Math.min(1, dt * 9);
+    const W = roll.clientWidth, H = innerHeight, G = W < 760 ? .8 : .88, D = Math.min(H * .58, W * .78), e = clamp(at / .82, 0, 1), x = -D * .75 + (W + D * 1.7) * e, y = H * G - D - Math.abs(Math.sin(x / D * 5)) * D * .025;
+    ball.style.width = ball.style.height = D + "px"; ball.style.transform = `translate(${x - D / 2}px,${y}px)`; spin.style.transform = `rotate(${x / (D / 2)}rad)`;
+    city.style.clipPath = `inset(0 ${clamp(W - x, 0, W)}px 0 0)`; city.style.transform = `scale(${1.18 - .18 * at})`;
+    roll.style.setProperty('--r', smooth(.7, 1, at)); herd.forEach((q, i) => { const s = D * (i ? .34 : .4); q.style.height = s + "px"; q.style.transform = `translate(${x + D * (.62 + i * .3) + Math.sin(t * 3 + i * 2) * D * .03}px,${H * G - s - Math.abs(Math.sin(t * 9 + i)) * s * .1}px) rotate(${Math.sin(t * 16 + i) * 4}deg)`; q.style.opacity = e < 1 ? 1 : 0; });
+    shout.style.opacity = smooth(.02, .1, at) * (1 - smooth(.42, .55, at)); shout.style.transform = `translate(${(1 - at) * 6}vw,0) rotate(-4deg) scale(${1 + Math.sin(t * 14) * .02})`;
+    const going = Math.abs(k - at) > .004 && e > .02 && e < .98; if (going && !rolled) sound.play("whoosh", .5, .6, .5); rolled = going;
+  });
+}
+
+// ---------- photos with depth: they turn a little when you move ----------
+for (const [img, map] of [...document.querySelectorAll(".pick>img")].map((q, i) => [q, ["teacher", "cart"][i]])) nearBy(img, async () => {
+  const c = document.createElement("canvas"); c.className = "deep"; c.setAttribute("aria-hidden", "true"); img.after(c);
+  const kit = paint(c, `uniform sampler2D pic, map; uniform vec2 size, look; uniform vec4 frame;
+  void main() { vec2 p = (vec2(gl_FragCoord.x, size.y - gl_FragCoord.y) - frame.xy) / frame.zw, q = p; for (int i = 0; i < 4; i++) q = p + (texture2D(map, q).r - .45) * look; gl_FragColor = vec4(texture2D(pic, q).rgb, 1.); }`, ["pic", "map", "size", "look", "frame"]);
+  if (!kit || still.matches) return c.remove();
+  try { kit.use(0, kit.load(await picture(img.src)), "pic"); kit.use(1, kit.load(await picture(`media/${map}-depth.jpg`)), "map"); } catch { return c.remove(); }
+  let lx = 0, ly = 0, t = 0; const pick = img.parentElement;
+  whileSeen(pick, dt => {
+    t += dt; const r = pick.getBoundingClientRect(), hot = pick.matches(":hover"), gx = mouse.seen ? (mouse.x * innerWidth - r.left) / r.width - .5 : Math.sin(t * .8) * .5, gy = mouse.seen ? (mouse.y * innerHeight - r.top) / r.height - .5 : Math.cos(t * .6) * .3;
+    lx += (clamp(gx, -.7, .7) * (hot ? .075 : .045) - lx) * Math.min(1, dt * 5); ly += (clamp(gy, -.7, .7) * (hot ? .04 : .024) - ly) * Math.min(1, dt * 5);
+    const [w, h] = kit.fit(1.25), [ox, oy] = getComputedStyle(img).objectPosition.split(" ").map(parseFloat), k = Math.max(w / 1240, h / 1120) * 1.05, fw = 1240 * k, fh = 1120 * k;
+    kit.gl.uniform2f(kit.u.size, w, h); kit.gl.uniform2f(kit.u.look, lx, ly); kit.gl.uniform4f(kit.u.frame, (w - fw) * ox / 100, (h - fh) * oy / 100, fw, fh); kit.show();
+  });
+});
+
+// ---------- wire on one side, finished on the other ----------
+{
+  const crew = $("crew"), range = crew.querySelector("input"); let t = 0, mine = false;
+  const set = v => { crew.style.setProperty("--x", v + "%"); range.value = v; };
+  range.addEventListener("input", () => { mine = true; set(range.value); });
+  crew.addEventListener("pointermove", e => { if (e.pointerType !== "mouse") return; mine = true; const r = crew.getBoundingClientRect(); set(clamp((e.clientX - r.left) / r.width * 100, 0, 100)); });
+  whileSeen(crew, dt => { if (mine || still.matches) return; t += dt; set(50 + Math.sin(t * .8) * 34); });
+}
+
+// ---------- the ending: it climbs up while you scroll to the last bit ----------
+{
+  const grab = $("grab"), beast = grab.querySelector(".beast"); let was = false;
+  whileSeen(grab, () => { const r = grab.getBoundingClientRect(), k = still.matches ? 1 : 1 - smooth(.42, 1, r.top / innerHeight) ; beast.style.transform = `translateY(${(1 - k) * 78}%)`; const up = k > .6; if (up && !was) sound.play("knocks", .5); was = up; });
+}
+
+// ---------- the game box leans toward you ----------
+{
+  const cover = $("cover");
+  if (!still.matches) whileSeen(cover, () => { if (!mouse.seen) return; const r = cover.getBoundingClientRect(); cover.style.setProperty("--ry", clamp((mouse.x * innerWidth - r.left - r.width / 2) / innerWidth, -.6, .6) * 44 + "deg"); cover.style.setProperty("--rx", -clamp((mouse.y * innerHeight - r.top - r.height / 2) / innerHeight, -.6, .6) * 30 + "deg"); });
+}
 
 // ---------- the road with five stops ----------
 {
@@ -118,7 +401,7 @@ addEventListener("pointermove", e => {
     return `<li>${card}<div class="rule"><small>Stop ${i + 1}</small><h3>${who}</h3><p>${rule}</p><dl>${line(go, "go")}${line(stop, "stop")}</dl></div></li>`;
   }).join("");
   for (const b of document.querySelectorAll("button.face")) b.onclick = () => {
-    const on = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", on); b.lastChild.textContent = on ? "Look away" : "Look again";
+    const on = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", on); sound.play(on ? "stretch" : "exhale", .5); b.lastChild.textContent = on ? "Look away" : "Look again";
   };
   const road = $("road"), paths = $("lane").querySelectorAll("path"), lane = paths[1], bus = $("bus"), stops = [...$("route").children];
   let total = 0, at = null, h = 0;
@@ -185,9 +468,9 @@ const pick = i => {
       return { el, x: x0, y: y0, vx: (to - x0) / T, vy: (y1 - y0) / T - G * T / 2, G, a: 0, va: (i % 2 ? 1 : -1) * 6.283 / T };
     });
     beat(2);
-    if (caught) say("Break free!", "#5cf06c"); else { streak++; say(`You freed ${crew.length} people!`, "#5cf06c"); }
+    sound.play("cheer", .5); if (caught) say("Break free!", "#5cf06c"); else { streak++; say(`You freed ${crew.length} people!`, "#5cf06c"); }
   };
-  const go = () => { asked = true; if (phase === "roll" && !caught && jump < 0) { jump = 0; me.src = "media/dash.webp"; } };
+  const go = () => { asked = true; if (phase === "roll" && !caught && jump < 0) { jump = 0; sound.play("boing", .4); me.src = "media/dash.webp"; } };
   measure(); start(); place();
   new ResizeObserver(() => { measure(); place(); }).observe(arena);
   whileSeen(arena, dt => {
@@ -197,8 +480,8 @@ const pick = i => {
     if (phase === "roll") {
       const v = D * 2.1 * (1 + Math.min(streak, 6) * .09); x += v * dt; turn += v * dt / (D / 2);
       const near = Math.abs(x - spot()) < D * .3, high = jump >= 0 && Math.sin(Math.PI * jump / JUMP) > .36;
-      if (near && !high && !caught) { caught = true; streak = 0; jump = -1; me.style.opacity = 0; seat([...crew, "stuck-d"]); beat(1); say("Stuck!", "#ff7ad1"); }
-      else if (!caught && x - v * dt <= spot() + D * .3 && x > spot() + D * .3) say(streak ? `Close call! ${streak + 1} in a row` : "Close call!", "#ffd23e");
+      if (near && !high && !caught) { caught = true; streak = 0; jump = -1; me.style.opacity = 0; seat([...crew, "stuck-d"]); beat(1); sound.play("thump", .7); say("Stuck!", "#ff7ad1"); }
+      else if (!caught && x - v * dt <= spot() + D * .3 && x > spot() + D * .3) say(streak ? `Close call! ${streak + 1} in a row` : "Close call!", "#35e6ff");
       if (x >= W * .84) { phase = "drop"; clock = 0; }
     } else if (phase === "drop") { turn += dt * 5; if (clock >= .45) { phase = "fly"; clock = 0; free(); } }
     else {
@@ -211,18 +494,69 @@ const pick = i => {
   dash.addEventListener("click", e => { if (!e.detail) go(); }); // keyboard and screen readers; a finger or mouse already went through pointerdown
 }
 
-// ---------- the flashlight: what you look at stands still, what you don't comes closer ----------
+// ---------- the flashlight: a real one. Every pixel of the photo knows its colour, which way it faces and how far away it is ----------
 {
-  const woods = $("woods"), dark = woods.querySelector(".dark"), beast = $("beast"), near = [30, 42, 58, 78];
-  let step = 0, away = 0, t = 0, mine = false, x = .5, y = .4;
+  const woods = $("woods"), dark = woods.querySelector(".dark"), beast = $("beast"), canvas = $("torch"), near = [30, 42, 58, 78];
+  // where it stands each time it has come closer: middle, feet (0 to 1 of the photo), height, how far away in studs
+  const PLACES = [[.765, .662, .11, 100], [.725, .70, .20, 60], [.70, .78, .38, 34], [.64, 1.04, .90, 14]];
+  let step = 0, away = 0, t = 0, mine = false, x = .5, y = .4, kit = null, tex = null, px = .5, py = .5, lampOn = 1, outage = -9;
   const aim = () => { dark.style.setProperty("--x", x * 100 + "%"); dark.style.setProperty("--y", y * 100 + "%"); };
   for (const k of ["pointermove", "pointerdown"]) woods.addEventListener(k, e => { const r = woods.getBoundingClientRect(); x = (e.clientX - r.left) / r.width; y = (e.clientY - r.top) / r.height; mine = true; aim(); });
+  const FRAG = `uniform sampler2D t_colour, t_normal, t_depth, t_lamps, t_moon, t_beast; uniform vec2 size, aim; uniform vec4 frame, who; uniform float far, lamps, time, beam;
+  const float TX = .72654; // tan of half the 72 degree view
+  vec3 lin(vec3 c) { return c * c; }
+  float depth(vec2 p) { return exp2(8.5 - 5.5 * texture2D(t_depth, p).r); }
+  vec3 place(vec2 p, float d) { return vec3((p.x * 2. - 1.) * TX, (1. - p.y * 2.) * TX * .5625, -1.) * d; }
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  void main() {
+    vec2 s = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y), p = (s - frame.xy) / frame.zw;
+    float d = depth(p), sky = step(330., d); vec3 col = lin(texture2D(t_colour, p).rgb) * (1. - sky), n = normalize(texture2D(t_normal, p).rgb * 2. - 1.);
+    vec3 glow = lin(texture2D(t_moon, p).rgb) * .5 + lin(texture2D(t_lamps, p).rgb) * lamps * .6;
+    vec2 b = vec2((p.x - who.x) / (who.w * .27) + .5, (p.y - who.y) / who.w + 1.); // the thing: a cut-out that stands at its own distance
+    vec4 it = b.x > 0. && b.x < 1. && b.y > 0. && b.y < 1. && far < d + 4. ? texture2D(t_beast, b) : vec4(0.);
+    if (it.a > .02) { it.rgb /= it.a; col = mix(col, lin(it.rgb) * 1.6, it.a); glow = mix(glow, lin(it.rgb) * (.05 + .25 * lamps), it.a); d = mix(d, far, step(.5, it.a)); n = normalize(mix(n, vec3((b.x - .5) * 1.4, .1, 1.), step(.5, it.a))); sky *= 1. - it.a; }
+    vec3 P = place(p, d), L = vec3(1.6, -1.5, 0.), dir = normalize(place(aim, 60.) - L), l = P - L; float r = length(l); l /= r;
+    float a = dot(l, dir), cone = smoothstep(.945, .992, a) * .55 + smoothstep(.978, .997, a) * .9; cone *= .92 + .08 * sin(acos(min(a, 1.)) * 190.);
+    float lit = max(dot(n, -l), 0.) * .85 + .15, shade = 1.;
+    if (cone > .003 && sky < .5) { // walk back to the flashlight: is anything in the way?
+      float j = hash(s + fract(time)); vec3 stepv = (L - P) / 30.;
+      for (int i = 0; i < 26; i++) { vec3 q = P + stepv * (float(i) + .6 + j); if (q.z > -4.) break; vec2 c = vec2(q.x / (-q.z * TX), q.y / (-q.z * TX * .5625)); c = vec2(c.x + 1., 1. - c.y) * .5; float w = depth(c), gap = -q.z - w; if (gap > .9 + w * .02 && gap < 5. + w * .12) { shade = .06; break; } }
+    }
+    vec3 torch = vec3(1., .93, .78) * cone * beam * lit * shade * 60000. / (r * r + 1400.);
+    vec3 c = glow + col * torch * (1. - sky);
+    float shaft = smoothstep(.93, 1., dot(normalize(place(p, 1.)), normalize(place(aim, 1.)))); // light in the damp air
+    c += vec3(.75, .85, 1.) * shaft * shaft * .018 * beam * (1. + .5 * sin(p.x * 30. + time * .4) * sin(p.y * 22. - time * .3));
+    c *= 1. - .85 * smoothstep(.86, 1., s.y / size.y);
+    c = 1. - exp(-c * 1.9); gl_FragColor = vec4(sqrt(c) + (hash(s + time) - .5) * .022, 1.);
+  }`;
+  nearBy(woods, async () => {
+    const names = ["colour", "normal", "depth", "lamps", "moon"];
+    kit = paint(canvas, FRAG, ["size", "aim", "frame", "who", "far", "lamps", "time", "beam", ...names.map(n => "t_" + n), "t_beast"]); if (!kit) return;
+    try { const pics = await Promise.all([...names.map(n => picture(`media/pump/${n}.${n === "depth" ? "png" : "jpg"}`)), picture("media/beast-stand.webp")]); tex = pics.map(kit.load); [...names, "beast"].forEach((n, i) => kit.use(i, tex[i], "t_" + n)); woods.classList.add("live"); if (still.matches) draw(); } catch { kit = null; }
+  });
+  canvas.addEventListener("webglcontextlost", () => { tex = null; woods.classList.remove("live"); });
+  let box = [0, 0, 1, 1];
+  const draw = () => {
+    if (!tex) return; const [w, h] = kit.fit(1.25), { gl, u } = kit, fw = Math.max(w, h * 16 / 9), fh = fw * 9 / 16; box = [(w - fw) * (w < h * 1.2 ? .72 : .5), (h - fh) * .6, fw, fh]; const q = PLACES[step];
+    gl.uniform2f(u.size, w, h); gl.uniform4f(u.frame, ...box); gl.uniform2f(u.aim, (px * w - box[0]) / fw, (py * h - box[1]) / fh); gl.uniform4f(u.who, q[0], q[1], 0, t - outage < 2.6 && t - outage > .3 ? 0 : q[2]); gl.uniform1f(u.far, q[3]); gl.uniform1f(u.lamps, lampOn); gl.uniform1f(u.time, t % 100); gl.uniform1f(u.beam, 1 - .5 * (Math.random() < .012));
+    kit.show();
+  };
   whileSeen(woods, dt => {
     t += dt;
     if (!mine && !still.matches) { x = .5 + Math.sin(t * .55) * .38; y = .5 + Math.sin(t * .9) * .1; aim(); }
-    const r = woods.getBoundingClientRect(), seen = Math.hypot((x - .15) * r.width, (y - .62) * r.height) < clamp(innerWidth * .17, 120, 240) * .9;
+    px += (x - px) * Math.min(1, dt * 9); py += (y - py) * Math.min(1, dt * 9);
+    const r = woods.getBoundingClientRect(); let seen;
+    if (tex) { const q = PLACES[step], k = canvas.width / r.width, bx = (box[0] + q[0] * box[2]) / k, by = (box[1] + (q[1] - q[2] / 2) * box[3]) / k; seen = Math.hypot(x * r.width - bx, y * r.height - by) < Math.max(110, r.width * .12); }
+    else seen = Math.hypot((x - .15) * r.width, (y - .62) * r.height) < clamp(innerWidth * .17, 120, 240) * .9;
+    if (still.matches) { draw(); return; }
+    const out = t - outage; lampOn = out < 0 ? 1 : out < .3 ? .4 : out < 3 ? 0 : out < 3.4 ? .5 : 1 - .1 * (Math.sin(t * 13) * Math.sin(t * 3.1) > .8);
     away = seen ? 0 : away + dt;
-    if (away > 2.2 && step < near.length - 1) { away = 0; step++; beast.style.setProperty("--h", near[step] + "%"); }
+    if (away > 2.4 && out > 4) {
+      away = 0;
+      if (step < PLACES.length - 1) { step++; beast.style.setProperty("--h", near[step] + "%"); sound.play(step < 3 ? "twig" : "step", .6); if (step === 2) sound.play("whisper", .4); if (step === 3) lampOn = 0; }
+      else { outage = t; sound.play("powercut", .5); setTimeout(() => { step = 0; beast.style.setProperty("--h", near[0] + "%"); sound.play("vanish", .5); }, 1500); } // the lights go, and it is back between the trees
+    }
+    draw();
   });
 }
 
@@ -241,7 +575,7 @@ const pick = i => {
   };
   const choose = serve => {
     const c = cars[at], ok = serve === c.person, last = at === cars.length - 1;
-    right += ok; $("shift").classList.toggle("wrong", !ok);
+    right += ok; sound.play(ok ? "register" : "wrong", .5); $("shift").classList.toggle("wrong", !ok);
     $("say").textContent = (ok ? "Right. " : "Wrong. ") + c.why + (ok ? "" : " It comes closer.") + (last ? ` You got ${right} of ${cars.length}.` : "");
     $("serve").hidden = $("refuse").hidden = true;
     $("next").textContent = last ? "Start again" : "Next car"; $("next").hidden = false; $("next").focus({ preventScroll: true });
@@ -259,7 +593,7 @@ const pick = i => {
   const ballot = $("ballot"), picks = [...ballot.querySelectorAll(".pick")], say = $("votesay");
   const done = game => {
     const mine = picks.find(p => p.dataset.game === game); if (!mine) return;
-    mine.classList.add("mine"); ballot.classList.add("done"); ballot.style.setProperty("--m", mine === picks[0] ? "62%" : "38%");
+    sound.play("thump", .7); mine.classList.add("mine"); ballot.classList.add("done"); ballot.style.setProperty("--m", mine === picks[0] ? "62%" : "38%");
     say.textContent = `You voted for ${game}. Tell your friends to vote too.`;
   };
   for (const p of picks) p.querySelector("button").onclick = async () => {
@@ -303,11 +637,42 @@ const pick = i => {
     try {
       // shortcut: Google never lets us read its answer, so only a lost connection shows as an error. Use our own server if ideas go missing.
       await fetch(FORM.url, { method: "POST", mode: "no-cors", body: new URLSearchParams({ [FORM.kind]: form.kind.value, [FORM.title]: name, [FORM.text]: text, [FORM.ticket]: code }) });
-      $("stubcode").textContent = code; form.hidden = true; $("stub").hidden = false; $("stub").focus({ preventScroll: true }); $("stub").scrollIntoView({ block: "center" });
+      $("stubcode").textContent = code; sound.play("ticket", .6); form.hidden = true; $("stub").hidden = false; $("stub").focus({ preventScroll: true }); $("stub").scrollIntoView({ block: "center" });
     } catch { $("ideasay").textContent = "That didn't send. Check your internet and try again."; }
     send.disabled = false;
   });
   $("again").onclick = () => { form.reset(); draw(); $("stub").hidden = true; form.hidden = false; form.title.focus({ preventScroll: true }); };
   draw();
+}
+
+// ---------- the top bar: the letter of the game you are looking at lights up ----------
+{
+  const bar = $("bar"), links = [...bar.querySelectorAll("nav a")];
+  for (const s of document.querySelectorAll("main>section,footer")) new IntersectionObserver(([e]) => {
+    if (!e.isIntersecting) return; here(s);
+  }, { rootMargin: "-45% 0px -54% 0px" }).observe(s);
+  const here = s => {
+    bar.dataset.at = document.body.dataset.at = s.id;
+    sound.loop("engine", s.id === "survive-the-bus" ? .16 : 0, .8); sound.loop("crickets", s.id === "last-pump" ? .3 : 0); sound.loop("generator", s.id === "last-pump" || s.id === "hero" ? .07 : 0, .7); links.forEach(a => a.hash === "#" + s.id ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current"));
+  };
+  addEventListener("soundon", () => here($(bar.dataset.at || "hero") || $("hero")));
+}
+
+// ---------- the play bar steps aside when a big play button is already on screen ----------
+{
+  const seen = new Set(), watch = new IntersectionObserver(es => { for (const e of es) e.isIntersecting ? seen.add(e.target) : seen.delete(e.target); document.body.classList.toggle("canplay", seen.size > 0); }, { threshold: .9 });
+  document.querySelectorAll(".stack :is(.busplay,.ballplay),.board .play").forEach(b => watch.observe(b));
+}
+
+// ---------- stop moving for a while and something looks over the edge ----------
+if (!still.matches) {
+  const lurk = $("lurk"); let timer;
+  const calm = () => { lurk.classList.remove("up"); clearTimeout(timer); timer = setTimeout(() => {
+    const typing = /INPUT|TEXTAREA/.test(document.activeElement.tagName), film = [...document.querySelectorAll("video")].some(v => !v.paused);
+    if (typing || film || /^(hero|block|last-pump|socials)?$/.test($("bar").dataset.at || "")) return calm();
+    lurk.style.left = 12 + Math.random() * 66 + "%"; lurk.classList.add("up"); sound.play("creak", .4);
+  }, 7000); };
+  for (const k of ["pointermove", "pointerdown", "scroll", "keydown"]) addEventListener(k, calm, { passive: true });
+  calm();
 }
 }
