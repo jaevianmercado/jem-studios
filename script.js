@@ -590,6 +590,78 @@ const pick = i => {
   show();
 }
 
+// ---------- coming soon: where tools/soon.py cut each piece out, left, top and width in % ----------
+const PLATES = {"plate-burger": [37.0, 30.48, 26.1], "plate-pancakes": [37.0, 30.32, 26.0], "plate-lobster": [37.0, 31.13, 27.4], "plate-soup": [36.2, 29.03, 26.9], "plate-spaghetti": [37.0, 31.13, 26.1], "plate-eggs": [36.9, 33.23, 26.1], "plate-steak": [37.0, 30.32, 26.1], "plate-cake": [37.0, 31.29, 26.1], "tray": [17.5, 30.48, 65.0]};
+const CAR = {"car-wheel-fr": [19.07, 56.5, 13.73], "car-wheel-br": [42.27, 43.6, 12.2], "car-rocket": [53.33, 26.2, 16.53], "car-board": [51.6, 15.1, 27.0], "car-body": [19.07, 35.7, 51.73], "car-door": [51.93, 41.2, 13.53], "car-wheel-bl": [63.47, 49.2, 12.87], "car-wheel-fl": [40.33, 66.9, 14.93], "car-duck": [30.73, 37.5, 11.2]};
+
+// ---------- Don't Drop the Plates: a tower that leans when you move the tray ----------
+{
+  const tower = $("tower"), tray = tower.querySelector("img"), tally = $("tally"), add = $("plate"), FOOD = Object.keys(PLATES).filter(k => k !== "tray"), STEP = 6.6;
+  let stack = [], x = 0, want = 0, lean = 0, spin = 0, t = 0, down = 0, best = 0;
+  const sit = (i, [l, top, w]) => Object.assign(i.style, { left: l + "%", top: top + "%", width: w + "%" });
+  sit(tray, PLATES.tray);
+  const count = () => { best = Math.max(best, stack.length); tally.textContent = `${stack.length} plates` + (best > stack.length ? `, your best is ${best}` : ""); };
+  const more = () => {
+    const food = FOOD[(Math.random() * FOOD.length) | 0], el = new Image(); el.src = `media/soon/${food}.webp`; el.alt = ""; sit(el, PLATES[food]); tower.append(el);
+    stack.push({ el, turn: Math.random() * 6 - 3, vx: 0, vy: 0, x: 0, y: 0, r: 0, drop: 1 });
+  };
+  const fresh = () => { for (const p of stack) p.el.remove(); stack = []; lean = spin = down = 0; for (let i = 0; i < 5; i++) more(); count(); place(); };
+  const place = () => {
+    const w = tower.offsetWidth / 100, a = still.matches ? 0 : x; tray.style.transform = `translateX(${a * w}px)`;
+    stack.forEach((p, i) => { const k = (i + 1) / 6; p.el.style.transform = down ? `translate(${p.x * w}px,${p.y * w}px) rotate(${p.r}deg)` : `translate(${(a + lean * k ** 1.6 * 9) * w}px,${(-i * STEP * .62 - p.drop ** 2 * 20) * w}px) rotate(${lean * k * 20 + p.turn}deg)`; });
+  };
+  const fall = () => {
+    sound.play("wrong", .5); sound.play("thump", .6); tally.textContent = `You dropped ${stack.length} plates!`; const s = Math.sign(lean) || 1;
+    stack.forEach((p, i) => { const k = (i + 1) / 6; p.x = x + lean * k ** 1.6 * 9; p.y = -i * STEP * .62; p.r = lean * k * 20; p.vx = s * (8 + i * 5 + Math.random() * 12); p.vy = -20 - Math.random() * 25; p.spin = s * (90 + Math.random() * 260); });
+    down = .001;
+  };
+  add.onclick = () => {
+    if (down) return fresh();
+    more(); sound.play("click", .5); count(); spin += (Math.random() - .5) * .9;
+    if (still.matches) { if (stack.length > 12) return fresh(); stack.forEach(p => p.drop = 0); place(); }
+  };
+  const aim = e => { const r = tower.parentElement.getBoundingClientRect(), c = tower.getBoundingClientRect(); want = clamp((e.clientX - c.left - c.width / 2) / r.width * 60, -17, 17); };
+  $("diner").addEventListener("pointermove", aim); $("diner").addEventListener("pointerdown", e => { if (!e.target.closest("button")) aim(e); });
+  fresh(); if (still.matches) { stack.forEach(p => p.drop = 0); place(); }
+  whileSeen(tower, dt => {
+    if (still.matches) return; t += dt;
+    if (down) { down += dt; for (const p of stack) { p.vy += 190 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.spin * dt; } if (down > 2) fresh(); return place(); }
+    const old = x; x += (want - x) * Math.min(1, dt * 5); const push = (x - old) / Math.max(dt, .001), n = stack.length;
+    // a stick standing on your hand: it falls faster the further it leans, and a tall one is harder to hold
+    spin += (lean * (n * .7 - 9) - push * .17 * (.6 + n * .07) + Math.sin(t * 1.7) * .5 + Math.sin(t * 2.9) * .3) * dt; spin *= 1 - 1.1 * dt; lean += spin * dt;
+    for (const p of stack) p.drop = Math.max(0, p.drop - dt * 4);
+    if (Math.abs(lean) * (n / 6) ** .8 > 1.05) fall(); place();
+  });
+}
+
+// ---------- Drive It Till It Breaks: every bump takes a part ----------
+{
+  const junk = $("junk"), say = $("parts"), bump = $("bump"), NAMES = { "car-wheel-fl": "a wheel", "car-wheel-fr": "a wheel", "car-wheel-bl": "a tractor wheel", "car-wheel-br": "a tractor wheel", "car-rocket": "the rocket", "car-board": "the ironing board", "car-door": "the door", "car-duck": "the duck" };
+  const parts = Object.entries(CAR).map(([name, [l, top, w]]) => { const el = new Image(); el.src = `media/soon/${name}.webp`; el.alt = ""; Object.assign(el.style, { left: l + "%", top: top + "%", width: w + "%" }); junk.append(el); return { el, name, x: 0, y: 0, r: 0, vx: 0, vy: 0, spin: 0, off: false, back: 0, mid: l + w / 2 - 50 }; });
+  const loose = parts.filter(p => NAMES[p.name]), on = () => loose.filter(p => !p.off); let hop = 0, up = 0, t = 0, tilt = 0;
+  const place = () => {
+    const w = junk.offsetWidth / 100, rattle = still.matches ? 0 : Math.sin(t * 47) * .12; 
+    for (const p of parts) { p.el.style.transform = p.off ? `translate(${p.x * w}px,${p.y * w}px) rotate(${p.r}deg)` : `translate(${p.x * p.back * w}px,${(p.y * p.back - up + rattle) * w}px) rotate(${p.r * p.back}deg)`; p.el.style.visibility = p.off && (p.y > 90 || still.matches) ? "hidden" : ""; }
+    junk.style.transform = `rotate(${tilt}deg)`;
+  };
+  const words = first => { const n = on().length; say.textContent = first ? `${n} parts left` : n ? `You lost ${lost}! ${n} ${n === 1 ? "part" : "parts"} left` : "Nothing left. Keep driving!"; bump.textContent = n ? "Hit a bump" : "Build it again"; };
+  let lost = "";
+  const hit = p => {
+    if (!on().length) { for (const q of loose) { q.off = false; q.back = still.matches ? 0 : 1; q.y = Math.min(q.y, 90); } sound.play("stretch", .5); words(true); return place(); }
+    p = p && !p.off && NAMES[p.name] ? p : on()[(Math.random() * on().length) | 0]; lost = NAMES[p.name];
+    p.off = true; p.x = 0; p.y = -up; p.r = 0; p.vx = (p.mid < 0 ? -1 : 1) * (22 + Math.random() * 30); p.vy = -75 - Math.random() * 30; p.spin = (Math.random() < .5 ? -1 : 1) * (160 + Math.random() * 300);
+    hop = 34; sound.play(p.name === "car-duck" ? "boing" : "thump", .6); words(false); place();
+  };
+  bump.onclick = () => hit();
+  junk.onclick = e => { const p = parts.find(q => q.el === e.target); if (p) hit(p); };
+  words(true); place();
+  whileSeen(junk, dt => {
+    if (still.matches) return; t += dt; hop -= 150 * dt; up += hop * dt; if (up < 0) { up = 0; hop = hop < -14 ? -hop * .3 : 0; } tilt += ((on().some(p => p.name.includes("wheel-f")) ? 0 : -2.5) + Math.sin(t * 9) * .15 - up * .3 - tilt) * Math.min(1, dt * 9);
+    for (const p of parts) { if (p.off && p.y < 120) { p.vy += 170 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.spin * dt; } else if (!p.off && p.back) p.back = Math.max(0, p.back - dt * 2.4); }
+    place();
+  });
+}
+
 // ---------- the vote ----------
 {
   // The Google Form that counts the votes. It only takes the two names in data-game. New games? New form, and a new KEY so everybody can vote again.

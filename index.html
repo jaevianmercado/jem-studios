@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>JEM Studios</title>
 <meta name="claude:search" content="Home page of JEM Studios, a small Roblox game studio. Three glowing crystal letters and a block you can spin show its games: Survive the Bus, People Ball and Last Pump. A bus drives down a winding road of stops, there is a playable dash round, 58 balls to pick, a flashlight scene and a serve or refuse game, plus trailers, play links, YouTube and TikTok. Also called a game studio website or landing page.">
-<meta name="description" content="JEM Studios makes Roblox games where something is after you: Survive the Bus, People Ball and Last Pump.">
+<meta name="description" content="JEM Studios makes Roblox games where something is after you: Survive the Bus, People Ball and Last Pump. Coming soon: Don't Drop the Plates! and Drive It Till It Breaks!">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#08060f">
 <meta property="og:title" content="JEM Studios">
@@ -24,7 +24,7 @@
 
 <header id="bar"><div class="in">
   <a class="home" href="#top"><span class="gems"><img src="media/logo-dim.webp" width="700" height="318" alt=""><img class="j" src="media/logo-lit.webp" alt=""><img class="e" src="media/logo-lit.webp" alt=""><img class="m" src="media/logo-lit.webp" alt=""></span><span class="sr">JEM </span>Studios</a>
-  <nav aria-label="Main"><a href="#survive-the-bus">Survive the Bus</a><a href="#people-ball">People Ball</a><a href="#last-pump">Last Pump</a><a href="#vote">Vote</a><a href="#ideas">Your idea</a><a href="#studio">Studio</a><a href="#socials">Socials</a></nav>
+  <nav aria-label="Main"><a href="#survive-the-bus">Survive the Bus</a><a href="#people-ball">People Ball</a><a href="#last-pump">Last Pump</a><a href="#soon">Coming soon</a><a href="#vote">Vote</a><a href="#ideas">Your idea</a><a href="#studio">Studio</a><a href="#socials">Socials</a></nav>
   <button id="sound" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9z"/><path class="on" d="M15.5 8.2a5 5 0 0 1 0 7.6M18 5.4a9 9 0 0 1 0 13.2"/><path class="off" d="M16 9.5l5 5m0-5l-5 5"/></svg><span>Sound</span></button>
 </div></header>
 
@@ -186,6 +186,33 @@
         <p id="say" aria-live="polite">Look closely, then decide.</p>
         <div class="row"><button class="play yes" id="serve" type="button">Serve</button><button class="play no" id="refuse" type="button">Refuse</button><button class="play yes" id="next" type="button" hidden>Next car</button></div>
       </div>
+    </div>
+  </div>
+</section>
+
+<section id="soon">
+  <div class="scene diner" id="diner">
+    <div class="in">
+      <div class="stack">
+        <span class="tag">Coming soon</span>
+        <h2>Don&#39;t Drop the Plates!</h2>
+        <p class="big">Carry way too many plates past an angry chef.</p>
+        <p>Your tower wobbles, the floor is slippery, and your friends bump into you. One waiter is secretly trying to get everybody fired.</p>
+        <div class="row"><button class="play" id="plate" type="button">One more plate</button><p class="tally" id="tally" aria-live="polite"></p></div>
+      </div>
+      <div class="tower" id="tower" aria-hidden="true"><img src="media/soon/tray.webp" alt=""></div>
+    </div>
+  </div>
+  <div class="scene desert" id="desert">
+    <div class="in">
+      <div class="stack">
+        <span class="tag">Coming soon</span>
+        <h2>Drive It Till It Breaks!</h2>
+        <p class="big">Build a car out of junk. Then race it while it falls apart.</p>
+        <p>You get 60 seconds in the junkyard. Lost a wheel? Keep driving. Parts that fall off stay on the road, so pick them up and throw them at your friends.</p>
+        <div class="row"><button class="play" id="bump" type="button">Hit a bump</button><p class="tally" id="parts" aria-live="polite"></p></div>
+      </div>
+      <div class="junk" id="junk" aria-hidden="true"></div>
     </div>
   </div>
 </section>
