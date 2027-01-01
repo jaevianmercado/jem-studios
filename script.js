@@ -5,7 +5,8 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 // Runs step(seconds) every frame, only while the element is on screen.
 const whileSeen = (el, step) => {
   let on = false, last = 0;
-  const tick = now => { if (!on) return; step(Math.min((now - last) / 1000, .05)); last = now; requestAnimationFrame(tick); };
+  const tick = now => { if (!on) return; step(clamp((now - last) / 1000, 0, .05)); // the first frame can be dated before `last`
+    last = now; requestAnimationFrame(tick); };
   new IntersectionObserver(([e]) => { const was = on; on = e.isIntersecting; if (on && !was) { last = performance.now(); requestAnimationFrame(tick); } }).observe(el);
 };
 
@@ -594,6 +595,97 @@ const pick = i => {
 const PLATES = {"plate-burger": [37.0, 30.48, 26.1], "plate-pancakes": [37.0, 30.32, 26.0], "plate-lobster": [37.0, 31.13, 27.4], "plate-soup": [36.2, 29.03, 26.9], "plate-spaghetti": [37.0, 31.13, 26.1], "plate-eggs": [36.9, 33.23, 26.1], "plate-steak": [37.0, 30.32, 26.1], "plate-cake": [37.0, 31.29, 26.1], "tray": [17.5, 30.48, 65.0]};
 const CAR = {"car-wheel-fr": [19.07, 56.5, 13.73], "car-wheel-br": [42.27, 43.6, 12.2], "car-rocket": [53.33, 26.2, 16.53], "car-board": [51.6, 15.1, 27.0], "car-body": [19.07, 35.7, 51.73], "car-door": [51.93, 41.2, 13.53], "car-wheel-bl": [63.47, 49.2, 12.87], "car-wheel-fl": [40.33, 66.9, 14.93], "car-duck": [30.73, 37.5, 11.2]};
 
+// ---------- Walk the Giant Dog: he pulls, you pull back ----------
+{
+  const DOG = /*DOG*/{"collar": [[63.62, 31.89], [63.62, 31.36], [63.62, 31.6], [63.62, 32.46], [63.62, 31.89], [63.62, 31.36], [63.62, 31.6], [63.62, 32.46]], "foot": [50.38, 82.18]}/*END*/, KID = /*KID*/{"kid-walk": [36.14, 16.07, 33.57, [58.8, 51.02]], "kid-pull": [19.57, 21.43, 40.57, [43.95, 33.0]], "kid-fly": [24.71, 33.75, 52.0, [74.22, 43.78]], "foot": [50.0, 78.74]}/*END*/, WIDE = { dog: 11.4, kid: 11.15 }, GROUND = .8537, HIGH = 33, TILE = 72; // from tools/soon2.py; the street is 33 game studs high and comes round after 72
+  const road = $("dogwalk"), strip = road.querySelector("i"), rope = road.querySelector("path"), kid = road.querySelector(".kid"), dog = road.querySelector(".dog"), say = $("leash"), hold = $("hold"), route = $("trip");
+  let phase = "walk", pull = .2, way = 0, size = 0, want = 0, t = 0, since = 0, far = 0, step = 0, run = 0, next = 3, squirrel = 0, pose = "", frames = [];
+  nearBy(road, () => { frames = DOG.collar.map((_, i) => { const p = new Image(); p.src = `media/soon/dog-${i}.webp`; return p; }); for (const k in KID) if (k !== "foot") new Image().src = `media/soon/${k}.webp`; strip.style.visibility = ""; place(); });
+  const tell = (words, button = "Pull him back") => { if (say.textContent !== words) say.textContent = words; if (hold.textContent !== button) hold.textContent = button; };
+  const go = p => { phase = p; since = 0; };
+  const fresh = () => { pull = .15; way = run = squirrel = 0; next = t + 2.5; go("walk"); };
+  const tug = () => {
+    say.setAttribute("aria-live", "polite");
+    if (phase !== "walk") { fresh(); tell("Hold on tight!"); return still.matches && place(); }
+    sound.play("stretch", .35, 1.3); pull = Math.max(0, pull - .17);
+    if (still.matches) { way += .25; if (way >= 1) { size = want = Math.min(1, want + .34); way = 1; go("home"); tell("You made it! He got bigger.", "Walk him again"); } else tell("Good boy. Keep going!"); place(); }
+  };
+  hold.onclick = tug; road.onclick = tug;
+  const place = () => {
+    if (!frames.length) return; const W = road.offsetWidth, H = road.offsetHeight, u = H / HIGH, slim = W < 760, y = GROUND * H;
+    const top = Math.min(3.1, W * (slim ? .8 : .52) / u / 9), k = top * (.66 + .34 * size), i = Math.floor(step) % frames.length, tile = TILE * u;
+    strip.style.width = W + tile + "px"; strip.style.transform = `translateX(${-(far * u % tile)}px)`;
+    const shake = still.matches ? 0 : Math.sin(t * 50) * pull ** 3 * .12, dw = WIDE.dog * k * u, dh = dw * 760 / 900, mid = W * (slim ? .6 : .72), dx = mid + (pull * 1.6 + run) * u - dw * DOG.foot[0] / 100, dy = y - dh * DOG.foot[1] / 100;
+    if (dog.src !== frames[i].src) dog.src = frames[i].src; dog.style.width = dw + "px"; dog.style.transform = `translate(${dx}px,${dy}px)`;
+    const now = phase === "loose" || pull > .72 ? "kid-fly" : pull > .34 ? "kid-pull" : "kid-walk"; if (now !== pose) { pose = now; kid.src = `media/soon/${now}.webp`; }
+    const [l, tp, w, hand] = KID[now], kw = WIDE.kid * u, kh = kw * 560 / 700, lie = phase === "loose", hop = still.matches ? 0 : now === "kid-walk" ? Math.abs(Math.sin(t * 7)) * .25 : now === "kid-fly" && !lie ? .5 + Math.sin(t * 13) * .35 : 0;
+    const kx = Math.max(W * .12, mid - (4.6 * k + 2.5) * u) - kw * KID.foot[0] / 100 + (now === "kid-fly" ? 1.2 * u : 0), ky = y - kh * KID.foot[1] / 100 + ((lie ? 1.35 : 0) - hop + shake) * u;
+    kid.style.width = kw * w / 100 + "px"; kid.style.transform = `translate(${kx + kw * l / 100}px,${ky + kh * tp / 100}px)`;
+    const a = [kx + kw * hand[0] / 100, ky + kh * hand[1] / 100], c = DOG.collar[i], b = [dx + dw * c[0] / 100, dy + dh * c[1] / 100], sag = (1 - Math.min(1, pull * 1.5)) * 3.2 * u;
+    rope.setAttribute("d", lie ? `M${b[0] - 9 * u} ${y - Math.sin(t * 20) * .3 * u}Q${b[0] - 4 * u} ${y} ${b[0]} ${b[1]}` : `M${a[0]} ${a[1]}Q${(a[0] + b[0]) / 2} ${(a[1] + b[1]) / 2 + sag} ${b[0]} ${b[1]}`);
+    route.style.width = `calc((100% - 6px) * ${Math.max(.03, way)})`; hold.classList.toggle("hard", phase === "walk" && pull > .72);
+  };
+  tell("Don't let go!");
+  whileSeen(road, dt => {
+    if (still.matches || !frames.length) return; t += dt; since += dt; size += (want - size) * Math.min(1, dt * 2.5);
+    if (phase === "walk") {
+      if (t > next) { squirrel = 1.1; next = t + 3.5 + Math.random() * 2; sound.play("boing", .3, 1.4); } squirrel = Math.max(0, squirrel - dt);
+      pull += (.1 + want * .1 + (squirrel ? .24 : 0)) * dt; way = Math.min(1, way + dt / 13); const v = 5 + pull * 15; far += v * dt; step += v * dt * .85;
+      tell(pull > .72 ? "He is too strong!" : squirrel ? "He saw a squirrel!" : way > .7 ? "Almost at the park!" : "Don't let go!");
+      if (pull >= 1) { go("loose"); tell("He got loose!", "Catch him"); sound.play("whoosh", .6); sound.play("thump", .6); }
+      else if (way >= 1) { go("home"); want = Math.min(1, want + .34); tell(want < 1 ? "You made it! He got bigger." : "You made it! He is huge now.", "Walk him again"); sound.play("cheer", .5); }
+    } else if (phase === "loose") { run += (14 + since * 26) * dt; step += dt * 22; if (since > 5) fresh(); }
+    else { pull = Math.max(0, pull - dt); if (since > 5) fresh(); }
+    place();
+  });
+  new ResizeObserver(place).observe(road);
+}
+
+// ---------- Mom Can't Know: hide every pet before the door opens ----------
+{
+  const ROOM = /*ROOM*/{"room": [0.0, 14.1, 88.5], "crack": [[36.29, 55.12], [47.2, 56.31]], "mom": [29.83, 20.9, 21.0], "bed": [48.17, 53.2, 37.83], "curtain": [59.83, 21.9, 24.33], "hamster": [29.83, 65.1, 10.5], "puppy": [25.75, 47.8, 14.58], "penguin": [51.0, 46.9, 10.67], "giraffe": [46.42, 25.0, 15.25], "giraffe-lamp": [46.42, 24.5, 17.08]}/*END*/, room = $("room"), say = $("mom"), hide = $("hide"), cash = $("cash");
+  // where each pet goes to hide, in % of the room, how many tries it takes, and what it pays
+  const PETS = { penguin: { to: [9.5, 0], tries: 1, pays: 5 }, giraffe: { to: [0, 0], tries: 3, pays: 50, late: true }, puppy: { to: [30, 8], tries: 2, pays: 10 }, hamster: { to: [26, -4], tries: 1, pays: 1 } };
+  const layer = (name, cls) => { const el = new Image(), [l, t, w] = ROOM[name]; el.alt = ""; el.loading = "lazy"; el.src = `media/soon/${name}.webp`; el.className = cls || ""; Object.assign(el.style, { left: l + "%", top: t + "%", width: w + "%" }); room.append(el); return el; };
+  layer("room"); const crack = document.createElement("i"), [c0, c1] = ROOM.crack; crack.className = "crack"; room.append(crack); const door = layer("mom", "door");
+  Object.assign(crack.style, { left: c0[0] + "%", top: c0[1] - .5 + "%", width: c1[0] - c0[0] + "%", transform: `rotate(${Math.atan2((c1[1] - c0[1]) * 10, (c1[0] - c0[0]) * 12)}rad)` });
+  const pets = Object.entries(PETS).map(([name, p]) => ({ ...p, name, left: p.tries, out: !p.late, gone: false }));
+  for (const p of pets) { p.el = layer(p.name, "pet"); if (p.name === "giraffe") { p.lamp = layer("giraffe-lamp", "pet"); p.lamp.onclick = () => tuck(p); } p.el.onclick = () => tuck(p); if (p.name === "penguin") layer("curtain").style.pointerEvents = "none"; }
+  layer("bed").style.pointerEvents = "none"; room.append(pets.find(p => p.name === "hamster").el, cash);
+  let phase = "calm", t = 0, wait = 6, money = 0, paid = 0, grown = 1, steps = 0;
+  const bed = room.querySelector('img[src*="bed"]'), here = () => pets.filter(p => p.out && !p.gone), bare = () => here().filter(p => p.left);
+  const show = () => {
+    for (const p of pets) {
+      const hid = !p.left, w = room.offsetWidth / 100, lamp = p.lamp && hid; p.el.classList.toggle("gone", !p.out || p.gone || !!lamp); p.lamp?.classList.toggle("gone", !p.out || p.gone || !lamp);
+      const big = hid && !p.lamp ? 1 : grown, squeeze = !hid && p.left < p.tries ? .9 : 1; (lamp ? p.lamp : p.el).style.transform = `translate(${hid ? p.to[0] * w : 0}px,${hid ? p.to[1] * w : 0}px) scale(${big * (2 - squeeze)},${big * squeeze})`;
+      if (p.name === "hamster") hid ? bed.before(p.el) : bed.after(p.el);
+    }
+    room.classList.toggle("near", phase === "steps" || phase === "look"); door.classList.toggle("open", phase === "look"); cash.textContent = "$" + money;
+  };
+  const tell = w => { say.textContent = w; }, to = (p, secs) => { phase = p; t = 0; wait = secs; };
+  const tuck = p => {
+    say.setAttribute("aria-live", "polite"); if (phase === "look" || !p || !p.left) return; p.left--; sound.play(p.left ? "stretch" : "whoosh", .5);
+    if (p.left) tell(p.name === "giraffe" ? "The neck won't fit! Push again!" : "Push harder!"); else tell(p.name === "giraffe" ? "He is a lamp now." : bare().length ? `The ${p.name} is hidden.` : "Act normal!");
+    if (!bare().length) { if (phase === "calm") to("steps", 1.6); else wait = Math.min(wait, t + 1); } show();
+  };
+  hide.onclick = () => tuck(bare().sort((a, b) => a.tries - b.tries)[0]);
+  tell("Mom is away. Easy money!"); show(); new ResizeObserver(show).observe(room);
+  whileSeen(room, dt => {
+    t += dt;
+    if (phase === "calm" && (paid += dt) > 1) { paid = 0; for (const p of bare()) { const won = p.pays * Math.round(grown * 10 - 9); money += won; if (still.matches) continue; const [l, top, w] = ROOM[p.name], e = document.createElement("em"); e.textContent = "+$" + won; e.style.left = l + w / 2 + "%"; e.style.top = top - 3 + "%"; e.onanimationend = () => e.remove(); room.append(e); } cash.textContent = "$" + money; }
+    if (phase === "steps" && t > steps) { steps = t + .55; sound.play("step", .3 + .5 * t / wait); }
+    if (t < wait) return;
+    if (phase === "calm") { steps = 0; to("steps", 4 + here().length * 1.1); tell("Mom is coming! Hide them!"); }
+    else if (phase === "steps") { const seen = bare().sort((a, b) => b.pays - a.pays)[0]; to("look", 3); sound.play("creak", .6); if (seen) { seen.caught = true; tell(`Why is there a ${seen.name.toUpperCase()}?!`); sound.play("wrong", .5); } else tell("Hmm. It is very quiet in here."); }
+    else {
+      const lost = pets.find(p => p.caught), new_ = pets.find(p => !p.out); for (const p of pets) { p.left = p.tries; p.gone = false; p.caught = false; }
+      if (lost) { lost.gone = true; tell(`Mom took the ${lost.name}. You will get it back.`); } else if (new_) { new_.out = true; tell("Phew! Your new pet is here. It is a giraffe."); } else { grown = Math.min(1.2, grown + .1); tell("Phew! Your pets got bigger."); }
+      sound.play(lost ? "exhale" : "register", .5); to("calm", 6);
+    }
+    show();
+  });
+}
+
 // ---------- Don't Drop the Plates: a tower that leans when you move the tray ----------
 {
   const tower = $("tower"), tray = tower.querySelector("img"), tally = $("tally"), add = $("plate"), FOOD = Object.keys(PLATES).filter(k => k !== "tray"), STEP = 6.6;
@@ -745,7 +837,7 @@ if (!still.matches) {
   const lurk = $("lurk"); let timer;
   const calm = () => { lurk.classList.remove("up"); clearTimeout(timer); timer = setTimeout(() => {
     const typing = /INPUT|TEXTAREA/.test(document.activeElement.tagName), film = [...document.querySelectorAll("video")].some(v => !v.paused);
-    if (typing || film || /^(hero|block|last-pump|socials)?$/.test($("bar").dataset.at || "")) return calm();
+    if (typing || film || /^(hero|block|last-pump|soon|socials)?$/.test($("bar").dataset.at || "")) return calm();
     lurk.style.left = 12 + Math.random() * 66 + "%"; lurk.classList.add("up"); sound.play("creak", .4);
   }, 7000); };
   for (const k of ["pointermove", "pointerdown", "scroll", "keydown"]) addEventListener(k, calm, { passive: true });
